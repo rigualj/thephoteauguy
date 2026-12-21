@@ -352,6 +352,16 @@ BRAND_MARK_SVG = """<svg class="brand-mark" viewBox="0 0 64 64" width="32" heigh
 </svg>"""
 
 
+IG_ICON_SVG = (
+    '<svg class="btn-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" '
+    'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>'
+    '<path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>'
+    '<line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>'
+    "</svg>"
+)
+
+
 def render_wordmark() -> str:
     return '<span class="brand-wordmark">THE PHOT<span class="brand-accent">EAU</span> GUY</span>'
 
@@ -377,10 +387,22 @@ def render_shell(
 ) -> str:
     rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
     info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
+    ig_url = safe_url(site.get("instagram_url") or "")
+    ig_handle = (site.get("instagram_handle") or "Instagram").strip()
     footer_note = (site.get("footer_note") or "Local Chippewa Valley lens rentals & photography. Lens rental inquiries:").strip()
 
     r_cls = ' class="nav-link is-active"' if active_nav == "rentals" else ' class="nav-link"'
     p_cls = ' class="nav-link is-active"' if active_nav == "photography" else ' class="nav-link"'
+    ig_nav = (
+        f'\n        <a href="{e(ig_url)}" class="nav-link" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>{e(ig_handle)}</span></a>'
+        if ig_url
+        else ""
+    )
+    ig_footer = (
+        f' &middot; Instagram: <a class="footer-link" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{e(ig_handle)}</a>'
+        if ig_url
+        else ""
+    )
 
     og_tags = [
         f'<meta property="og:title" content="{e(title)}">',
@@ -422,7 +444,7 @@ def render_shell(
       <a class="brand" href="{e(home_href)}" aria-label="The Photeau Guy">{BRAND_MARK_SVG}{render_wordmark()}</a>
       <nav class="header-nav" aria-label="Primary">
         <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>
-        <a href="{e(asset_prefix)}photography/"{p_cls}>Photography</a>
+        <a href="{e(asset_prefix)}photography/"{p_cls}>Photography</a>{ig_nav}
       </nav>
     </div>
   </header>
@@ -435,7 +457,7 @@ def render_shell(
     <div class="container">
       <div class="footer-brand">{render_wordmark()}</div>
       <p class="footer-note">{e(footer_note)} <a class="footer-link" href="{e(r_href)}">{e(rentals_email)}</a></p>
-      <p class="footer-sub">Need a photographer in Eau Claire or Chippewa Falls? <a class="footer-link" href="{e(asset_prefix)}photography/">See photography services</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a></p>
+      <p class="footer-sub">Need a photographer in Eau Claire or Chippewa Falls? <a class="footer-link" href="{e(asset_prefix)}photography/">See photography services</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a>{ig_footer}</p>
     </div>
   </footer>
   {extra_body_end}
@@ -735,8 +757,15 @@ def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
 
 def render_photography_page(site: dict) -> str:
     info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
+    ig_url = safe_url(site.get("instagram_url") or "")
+    ig_handle = (site.get("instagram_handle") or "@the_photeau_guy").strip()
     site_url = (site.get("site_url") or "").rstrip("/")
     photo_mailto = f"mailto:{info_email}?subject={quote('Photography Booking Inquiry')}"
+    ig_hero_btn = (
+        f'<a class="btn btn-secondary" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>View Recent Work ({e(ig_handle)})</span></a>'
+        if ig_url
+        else ""
+    )
 
     body_html = f"""    <section class="container page-section">
       <div class="hero">
@@ -745,6 +774,10 @@ def render_photography_page(site: dict) -> str:
         <p class="hero-sub">
           On-location photography across Eau Claire, Chippewa Falls, and the surrounding Chippewa Valley — shot on full-frame Sony glass and delivered in high-resolution, ready-to-share galleries.
         </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{e(photo_mailto)}">Book a Shoot</a>
+          {ig_hero_btn}
+        </div>
       </div>
 
       <section class="section-block">
