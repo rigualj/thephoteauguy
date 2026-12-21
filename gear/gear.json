@@ -1,0 +1,34 @@
+[
+  {
+    "slug": "example-sony-lens",
+    "published": false,
+    "status": "Available",
+    "order": 1,
+    "brand": "Sony",
+    "name": "FE 24-70mm f/2.8 GM II",
+    "subtitle": "Full-Frame Standard Zoom • Sony E-Mount",
+    "mount": "Sony E-Mount (Full Frame)",
+    "category": "Standard Zoom",
+    "focal_length": "24–70mm",
+    "max_aperture": "f/2.8",
+    "filter_thread": "82mm",
+    "weight": "695g",
+    "daily_rate": 45,
+    "weekend_rate": 75,
+    "weekly_rate": 160,
+    "deposit": 200,
+    "best_for": ["Portraits", "Weddings", "Events", "Automotive"],
+    "included": [
+      "Lens hood",
+      "Front & rear lens caps",
+      "Padded carrying case"
+    ],
+    "overview": [
+      "Replace this example entry with your actual Sony E-Mount lens details and set published to true."
+    ],
+    "booking_url": "",
+    "cover_photo": "",
+    "photo_order": [],
+    "photo_captions": {}
+  }
+]

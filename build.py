@@ -1,0 +1,861 @@
+#!/usr/bin/env python3
+"""
+Zero-dependency static site generator for The Photeau Guy (thephoteauguy.com).
+
+- Reads site.json and gear/gear.json
+- Processes raw photos from inbox/gear/<slug>/ using macOS `sips`
+  * Bakes EXIF orientation into pixels
+  * Resizes to 1600px full and 600px thumb JPEGs
+  * Strips ALL EXIF, GPS, XMP, IPTC, and comment metadata (preserving ICC color profile)
+- Outputs a pure static site to docs/ with relative paths (GitHub Pages / Cloudflare Pages).
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import quote, urlparse
+
+ROOT = Path(__file__).resolve().parent
+SITE_JSON = ROOT / "site.json"
+GEAR_JSON = ROOT / "gear" / "gear.json"
+INBOX_DIR = ROOT / "inbox"
+DOCS_DIR = ROOT / "docs"
+ASSETS_SRC_DIR = ROOT / "assets"
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".tif", ".tiff"}
+FULL_MAX_PX = 1600
+FULL_QUALITY = 82
+THUMB_MAX_PX = 600
+THUMB_QUALITY = 76
+
+STATUS_CLASSES = {
+    "available": "status-available",
+    "booked": "status-booked",
+    "coming soon": "status-soon",
+}
+
+
+def e(val: object) -> str:
+    return html.escape("" if val is None else str(val), quote=True)
+
+
+def safe_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url:
+        return ""
+    parsed = urlparse(url)
+    return url if parsed.scheme in ("http", "https") else ""
+
+
+def natural_key(text: str) -> list[object]:
+    return [int(tok) if tok.isdigit() else tok.lower() for tok in re.split(r"(\d+)", text)]
+
+
+def slugify_stem(stem: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "-", stem.strip()).strip("-").lower()
+    return cleaned or "photo"
+
+
+def format_rate(rate: object) -> str:
+    if rate is None or rate == "":
+        return ""
+    try:
+        num = float(str(rate).replace("$", "").replace(",", "").strip())
+        return f"${int(num):,}" if num.is_integer() else f"${num:,.2f}"
+    except ValueError:
+        return str(rate)
+
+
+# ---------------------------------------------------------------------------
+# JPEG EXIF orientation reader & metadata stripper
+# ---------------------------------------------------------------------------
+
+def read_jpeg_exif_orientation(data: bytes) -> int:
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
+        return 1
+    pos = 2
+    n = len(data)
+    while pos + 4 <= n:
+        if data[pos] != 0xFF:
+            break
+        while pos < n and data[pos] == 0xFF:
+            pos += 1
+        if pos >= n:
+            break
+        marker = data[pos]
+        pos += 1
+        if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+            continue
+        if marker == 0xDA or pos + 2 > n:
+            break
+        seg_len = struct.unpack(">H", data[pos : pos + 2])[0]
+        seg_start = pos + 2
+        seg_end = pos + seg_len
+        if seg_end > n:
+            break
+        if marker == 0xE1 and data[seg_start : seg_start + 6] == b"Exif\x00\x00":
+            tiff = data[seg_start + 6 : seg_end]
+            if len(tiff) < 8:
+                return 1
+            endian = "<" if tiff[:2] == b"II" else (">" if tiff[:2] == b"MM" else "")
+            if not endian:
+                return 1
+            ifd_offset = struct.unpack(endian + "I", tiff[4:8])[0]
+            if ifd_offset + 2 > len(tiff):
+                return 1
+            count = struct.unpack(endian + "H", tiff[ifd_offset : ifd_offset + 2])[0]
+            entry_pos = ifd_offset + 2
+            for _ in range(count):
+                if entry_pos + 12 > len(tiff):
+                    break
+                tag, typ, cnt = struct.unpack(endian + "HHI", tiff[entry_pos : entry_pos + 8])
+                if tag == 0x0112 and typ == 3 and cnt == 1:
+                    val = struct.unpack(endian + "H", tiff[entry_pos + 8 : entry_pos + 10])[0]
+                    return val if 1 <= val <= 8 else 1
+                entry_pos += 12
+        pos = seg_end
+    return 1
+
+
+def strip_jpeg_metadata(data: bytes) -> bytes:
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
+        return data
+    out = bytearray(b"\xff\xd8")
+    pos = 2
+    n = len(data)
+    while pos < n:
+        if data[pos] != 0xFF:
+            out.extend(data[pos:])
+            break
+        while pos < n and data[pos] == 0xFF:
+            pos += 1
+        if pos >= n:
+            break
+        marker = data[pos]
+        pos += 1
+        if marker == 0xD9:
+            out.extend(b"\xff\xd9")
+            break
+        if marker == 0xDA:
+            out.extend(b"\xff\xda")
+            out.extend(data[pos:])
+            break
+        if marker in (0xD8, 0x01) or (0xD0 <= marker <= 0xD7):
+            out.extend(bytes((0xFF, marker)))
+            continue
+        if pos + 2 > n:
+            break
+        seg_len = struct.unpack(">H", data[pos : pos + 2])[0]
+        seg_end = pos + seg_len
+        if seg_len < 2 or seg_end > n:
+            break
+        if marker == 0xFE or (0xE0 <= marker <= 0xEF and marker not in (0xE0, 0xE2)):
+            pos = seg_end
+            continue
+        out.extend(bytes((0xFF, marker)))
+        out.extend(data[pos:seg_end])
+        pos = seg_end
+    return bytes(out)
+
+
+def read_jpeg_size(path: Path) -> tuple[int, int]:
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return (0, 0)
+    if len(data) < 4 or data[:2] != b"\xff\xd8":
+        return (0, 0)
+    pos = 2
+    n = len(data)
+    sof = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+    while pos + 4 <= n:
+        if data[pos] != 0xFF:
+            break
+        while pos < n and data[pos] == 0xFF:
+            pos += 1
+        if pos >= n:
+            break
+        marker = data[pos]
+        pos += 1
+        if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+            continue
+        if marker == 0xDA or pos + 2 > n:
+            break
+        seg_len = struct.unpack(">H", data[pos : pos + 2])[0]
+        if marker in sof and pos + 7 <= n:
+            h, w = struct.unpack(">HH", data[pos + 3 : pos + 7])
+            return (w, h)
+        pos += seg_len
+    return (0, 0)
+
+
+def run_sips(args: list[str]) -> None:
+    res = subprocess.run(["sips", *args], capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"sips failed ({' '.join(args)}): {res.stderr.strip()}")
+
+
+def bake_orientation_and_resize(src: Path, full_out: Path, thumb_out: Path, tmp_dir: Path) -> None:
+    stage = tmp_dir / "stage.jpg"
+    run_sips(["-s", "format", "jpeg", "-s", "formatOptions", "95", str(src), "--out", str(stage)])
+    orientation = read_jpeg_exif_orientation(stage.read_bytes())
+    orient_ops = {
+        2: ["-f", "horizontal"],
+        3: ["-r", "180"],
+        4: ["-f", "vertical"],
+        5: ["-r", "90", "-f", "horizontal"],
+        6: ["-r", "90"],
+        7: ["-r", "270", "-f", "horizontal"],
+        8: ["-r", "270"],
+    }
+    if orientation in orient_ops:
+        run_sips([*orient_ops[orientation], str(stage)])
+
+    w, h = read_jpeg_size(stage)
+    longest = max(w, h)
+
+    full_tmp = tmp_dir / "full.jpg"
+    full_args = ["-s", "format", "jpeg", "-s", "formatOptions", str(FULL_QUALITY)]
+    if longest > FULL_MAX_PX or longest == 0:
+        full_args += ["-Z", str(FULL_MAX_PX)]
+    full_args += [str(stage), "--out", str(full_tmp)]
+    run_sips(full_args)
+
+    thumb_tmp = tmp_dir / "thumb.jpg"
+    thumb_args = ["-s", "format", "jpeg", "-s", "formatOptions", str(THUMB_QUALITY)]
+    if longest > THUMB_MAX_PX or longest == 0:
+        thumb_args += ["-Z", str(THUMB_MAX_PX)]
+    thumb_args += [str(full_tmp), "--out", str(thumb_tmp)]
+    run_sips(thumb_args)
+
+    full_out.write_bytes(strip_jpeg_metadata(full_tmp.read_bytes()))
+    thumb_out.write_bytes(strip_jpeg_metadata(thumb_tmp.read_bytes()))
+
+
+def process_photos(slug: str, item: dict, sync_photos: bool = False, force_photos: bool = False) -> list[dict]:
+    inbox = INBOX_DIR / "gear" / slug
+    photos_dir = DOCS_DIR / "gear" / slug / "photos"
+    thumbs_dir = photos_dir / "thumbs"
+
+    raw_files: list[Path] = []
+    if inbox.is_dir():
+        raw_files = sorted(
+            [p for p in inbox.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS and not p.name.startswith(".")],
+            key=lambda p: natural_key(p.name),
+        )
+
+    expected: set[str] = set()
+    used_stems: dict[str, int] = {}
+    if raw_files:
+        photos_dir.mkdir(parents=True, exist_ok=True)
+        thumbs_dir.mkdir(parents=True, exist_ok=True)
+        if shutil.which("sips") is None:
+            raise RuntimeError("macOS `sips` tool not found.")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            for src in raw_files:
+                base = slugify_stem(src.stem)
+                count = used_stems.get(base, 0) + 1
+                used_stems[base] = count
+                out_name = f"{base}.jpg" if count == 1 else f"{base}-{count}.jpg"
+                expected.add(out_name)
+                full_out = photos_dir / out_name
+                thumb_out = thumbs_dir / out_name
+                if force_photos or not full_out.exists() or not thumb_out.exists() or full_out.stat().st_mtime < src.stat().st_mtime:
+                    print(f"  [photo] {slug}/{src.name} -> {out_name}")
+                    bake_orientation_and_resize(src, full_out, thumb_out, tmp_dir)
+
+    if sync_photos and inbox.is_dir() and photos_dir.is_dir():
+        for existing in list(photos_dir.iterdir()):
+            if existing.is_file() and existing.name not in expected:
+                existing.unlink()
+                t = thumbs_dir / existing.name
+                if t.exists():
+                    t.unlink()
+
+    if not photos_dir.is_dir():
+        return []
+
+    captions = {k.lower(): v for k, v in (item.get("photo_captions") or {}).items()}
+    existing_files = [
+        p for p in photos_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and not p.name.startswith(".")
+    ]
+    existing_files.sort(key=lambda p: natural_key(p.name))
+    photo_order = [n.lower() for n in (item.get("photo_order") or [])]
+    if photo_order:
+        order_map = {name: i for i, name in enumerate(photo_order)}
+        existing_files.sort(key=lambda p: (0 if p.name.lower() in order_map else 1, order_map.get(p.name.lower(), 0), natural_key(p.name)))
+    cover = (item.get("cover_photo") or "").strip().lower()
+    if cover:
+        existing_files.sort(key=lambda p: (0 if p.name.lower() == cover or p.stem.lower() == cover else 1))
+
+    out: list[dict] = []
+    for p in existing_files:
+        thumb_path = thumbs_dir / p.name
+        w, h = read_jpeg_size(p) if p.suffix.lower() in {".jpg", ".jpeg"} else (0, 0)
+        cap = captions.get(p.name.lower()) or captions.get(p.stem.lower()) or ""
+        out.append({
+            "file": p.name,
+            "full": f"photos/{p.name}",
+            "thumb": f"photos/thumbs/{p.name}" if thumb_path.exists() else f"photos/{p.name}",
+            "caption": cap,
+            "width": w,
+            "height": h,
+        })
+    return out
+
+
+# ---------------------------------------------------------------------------
+# HTML Rendering
+# ---------------------------------------------------------------------------
+
+BRAND_MARK_SVG = """<svg class="brand-mark" viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
+  <defs>
+    <linearGradient id="hdr-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#222631"/>
+      <stop offset="100%" stop-color="#111318"/>
+    </linearGradient>
+    <linearGradient id="hdr-blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="hdr-amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fcd34d"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#hdr-bg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#303543" stroke-width="2"/>
+  <circle cx="32" cy="32" r="20" fill="none" stroke="#e4e4e7" stroke-width="2.6"/>
+  <path d="M 46.1 17.9 A 20 20 0 0 1 51.3 37.2" fill="none" stroke="url(#hdr-amber)" stroke-width="2.8" stroke-linecap="round"/>
+  <g stroke="url(#hdr-blue)" stroke-width="2.4" stroke-linecap="round">
+    <line x1="32" y1="15" x2="41" y2="27"/>
+    <line x1="46.7" y1="23.5" x2="36.5" y2="37"/>
+    <line x1="46.7" y1="40.5" x2="27" y2="37"/>
+    <line x1="32" y1="49" x2="23" y2="37"/>
+    <line x1="17.3" y1="40.5" x2="27.5" y2="27"/>
+    <line x1="17.3" y1="23.5" x2="37" y2="27"/>
+  </g>
+  <circle cx="32" cy="32" r="6.2" fill="url(#hdr-blue)"/>
+  <circle cx="34.2" cy="29.8" r="1.9" fill="#ffffff" opacity="0.85"/>
+</svg>"""
+
+
+def render_wordmark() -> str:
+    return '<span class="brand-wordmark">THE PHOT<span class="brand-accent">EAU</span> GUY</span>'
+
+
+def status_badge(status: str) -> str:
+    s = (status or "Available").strip()
+    cls = STATUS_CLASSES.get(s.lower(), "status-available")
+    return f'<span class="badge {cls}">{e(s)}</span>'
+
+
+def render_shell(
+    *,
+    title: str,
+    description: str,
+    asset_prefix: str,
+    home_href: str,
+    site: dict,
+    body_html: str,
+    active_nav: str = "rentals",
+    og_url: str = "",
+    og_image: str = "",
+    extra_body_end: str = "",
+) -> str:
+    rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
+    footer_note = (site.get("footer_note") or "Local Chippewa Valley lens rentals & photography. Lens rental inquiries:").strip()
+
+    r_cls = ' class="nav-link is-active"' if active_nav == "rentals" else ' class="nav-link"'
+    p_cls = ' class="nav-link is-active"' if active_nav == "photography" else ' class="nav-link"'
+
+    og_tags = [
+        f'<meta property="og:title" content="{e(title)}">',
+        f'<meta property="og:description" content="{e(description)}">',
+        '<meta property="og:type" content="website">',
+    ]
+    if og_image:
+        og_tags.append(f'<meta property="og:image" content="{e(og_image)}">')
+    if og_url:
+        og_tags.append(f'<meta property="og:url" content="{e(og_url)}">')
+
+    cf_token = (site.get("cloudflare_analytics_token") or "").strip()
+    cf_html = (
+        f'<!-- Cloudflare Web Analytics --><script type="module" '
+        f'src="https://static.cloudflareinsights.com/beacon.min.js" '
+        f'data-cf-beacon=\'{{"token": "{e(cf_token)}"}}\'></script><!-- End Cloudflare Web Analytics -->'
+        if cf_token
+        else ""
+    )
+
+    r_href = f"mailto:{rentals_email}?subject={quote('Sony E-Mount Lens Rental Inquiry')}"
+    i_href = f"mailto:{info_email}?subject={quote('The Photeau Guy Inquiry')}"
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{e(title)}</title>
+  <meta name="description" content="{e(description)}">
+  {"".join(og_tags)}
+  <meta name="theme-color" content="#101216">
+  <link rel="icon" type="image/svg+xml" href="{e(asset_prefix)}assets/favicon.svg">
+  <link rel="stylesheet" href="{e(asset_prefix)}assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{e(home_href)}" aria-label="The Photeau Guy">{BRAND_MARK_SVG}{render_wordmark()}</a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>
+        <a href="{e(asset_prefix)}photography/"{p_cls}>Photography</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+{body_html}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-brand">{render_wordmark()}</div>
+      <p class="footer-note">{e(footer_note)} <a class="footer-link" href="{e(r_href)}">{e(rentals_email)}</a></p>
+      <p class="footer-sub">Need a photographer in Eau Claire or Chippewa Falls? <a class="footer-link" href="{e(asset_prefix)}photography/">See photography services</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a></p>
+    </div>
+  </footer>
+  {extra_body_end}
+  <script src="{e(asset_prefix)}assets/app.js" defer></script>
+  {cf_html}
+</body>
+</html>
+"""
+
+
+def render_home(site: dict, entries: list[dict]) -> str:
+    rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    rental_mailto = f"mailto:{rentals_email}?subject={quote('Sony E-Mount Lens Rental Inquiry')}"
+    site_url = (site.get("site_url") or "").rstrip("/")
+
+    if entries:
+        categories: list[str] = []
+        cat_counts: dict[str, int] = {}
+        cards: list[str] = []
+        for entry in entries:
+            g = entry["gear"]
+            slug = entry["slug"]
+            photos = entry["photos"]
+            full_name = f"{(g.get('brand') or '').strip()} {(g.get('name') or slug).strip()}".strip()
+            cat = (g.get("category") or "Lens").strip()
+            if cat not in cat_counts:
+                categories.append(cat)
+                cat_counts[cat] = 0
+            cat_counts[cat] += 1
+
+            daily = format_rate(g.get("daily_rate"))
+            weekend = format_rate(g.get("weekend_rate"))
+            rate_disp = f"{daily}/day" if daily else "Inquire"
+            sub_bits = [b for b in [g.get("focal_length"), g.get("max_aperture"), g.get("mount")] if b]
+            meta_bits = [f"Weekend {weekend}" if weekend else "", cat]
+            meta_line = " • ".join(b for b in meta_bits if b)
+
+            if photos:
+                media_html = f'<img src="gear/{e(slug)}/{e(photos[0]["full"])}" alt="{e(full_name)}" loading="eager">'
+            else:
+                media_html = '<div class="card-placeholder"><span>Lens photo coming soon</span></div>'
+
+            cards.append(
+                f"""      <a class="gear-card" href="./gear/{e(slug)}/" data-gear-cat="{e(cat)}">
+        <div class="card-media">
+          {media_html}
+          {status_badge(g.get("status") or "Available")}
+        </div>
+        <div class="card-body">
+          <div class="card-top">
+            <h2 class="card-title">{e(full_name)}</h2>
+            <span class="card-price">{e(rate_disp)}</span>
+          </div>
+          <p class="card-sub">{e(" • ".join(sub_bits))}</p>
+          <p class="card-meta">{e(meta_line)}</p>
+        </div>
+      </a>"""
+            )
+
+        filter_html = ""
+        if len(categories) > 1:
+            pills = [f'<button type="button" class="filter-pill is-active" data-gear-filter="all">All ({len(entries)})</button>']
+            for cat in categories:
+                pills.append(f'<button type="button" class="filter-pill" data-gear-filter="{e(cat)}">{e(cat)} ({cat_counts[cat]})</button>')
+            filter_html = f'<div class="filter-bar">{"".join(pills)}</div>'
+
+        catalog_html = f"""      <section class="section-block" id="inventory">
+        <h2 class="section-title">Available Sony E-Mount Lenses</h2>
+        {filter_html}
+        <div class="gear-grid">
+{chr(10).join(cards)}
+        </div>
+      </section>"""
+    else:
+        catalog_html = f"""      <section class="section-block" id="inventory">
+        <div class="card launch-box">
+          <div>
+            <h2>Sony E-Mount Lens Inventory Coming Online</h2>
+            <p>Full-frame and APS-C Sony E-Mount lenses are being cataloged with daily and weekend rates right now. Looking for a specific focal length for an upcoming Chippewa Valley shoot? Send your dates and what you need.</p>
+          </div>
+          <a class="btn btn-primary" href="{e(rental_mailto)}">Inquire About Lenses</a>
+        </div>
+      </section>"""
+
+    body_html = f"""    <section class="container page-section">
+      <div class="hero">
+        <span class="mount-pill">Sony E-Mount &middot; Eau Claire &amp; Chippewa Falls, WI</span>
+        <h1>{e(site.get("home_headline") or "Sony E-Mount lens rentals in the Chippewa Valley.")}</h1>
+        <p class="hero-sub">{e(site.get("home_subhead") or "")}</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{e(rental_mailto)}">Check Lens Availability</a>
+          <a class="btn btn-secondary" href="./photography/">Book Photography</a>
+        </div>
+      </div>
+
+{catalog_html}
+
+      <section class="section-block" id="how-it-works">
+        <h2 class="section-title">How Local Rental Works</h2>
+        <div class="steps-grid">
+          <div class="card step-card">
+            <span class="step-num">01</span>
+            <h3>Send your dates</h3>
+            <p>Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a> with the lens you need and your pickup/return dates.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">02</span>
+            <h3>Confirm rate &amp; pickup</h3>
+            <p>We confirm availability, total rental rate, and a local public pickup window in Eau Claire or Chippewa Falls.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">03</span>
+            <h3>Quick handoff</h3>
+            <p>Inspect the glass together, show a valid photo ID, sign a simple 1-page rental agreement, and pay the rental fee + refundable deposit.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">04</span>
+            <h3>Shoot &amp; return</h3>
+            <p>Capture your project with pro Sony E-Mount glass and drop it back off at the agreed return time. Deposit refunded on inspection.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="policies">
+        <div class="card dark-card">
+          <h2>Straightforward Local Rental Policies</h2>
+          <p>
+            All rentals are local pickup in the Chippewa Valley (no shipping). Renters must present a valid government-issued photo ID, sign a 1-page rental agreement, and cover a refundable security deposit (or verified third-party rental insurance). Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
+          </p>
+        </div>
+      </section>
+    </section>"""
+
+    return render_shell(
+        title="The Photeau Guy — Sony E-Mount Lens Rentals & Photography",
+        description=site.get("subtitle") or "Sony E-Mount lens rentals and photography in Eau Claire and Chippewa Falls, WI.",
+        asset_prefix="",
+        home_href="./",
+        site=site,
+        body_html=body_html,
+        active_nav="rentals",
+        og_url=f"{site_url}/" if site_url else "",
+    )
+
+
+def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
+    rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    site_url = (site.get("site_url") or "").rstrip("/")
+    full_name = f"{(g.get('brand') or '').strip()} {(g.get('name') or slug).strip()}".strip()
+    booking_url = safe_url(g.get("booking_url") or "")
+    mailto = f"mailto:{rentals_email}?subject={quote(f'Lens Rental Inquiry: {full_name}')}"
+
+    cta_primary = (
+        f'<a class="btn btn-primary btn-block" href="{e(booking_url)}" target="_blank" rel="noopener noreferrer">Reserve Online</a>'
+        if booking_url
+        else f'<a class="btn btn-primary btn-block" href="{e(mailto)}">Request Availability</a>'
+    )
+    cta_secondary = (
+        f'<a class="btn btn-secondary btn-block" href="{e(mailto)}">Email {e(rentals_email)}</a>'
+        if booking_url
+        else ""
+    )
+
+    rates: list[tuple[str, str]] = []
+    if g.get("daily_rate"):
+        rates.append(("Daily Rate", format_rate(g["daily_rate"])))
+    if g.get("weekend_rate"):
+        rates.append(("Weekend (Fri–Mon)", format_rate(g["weekend_rate"])))
+    if g.get("weekly_rate"):
+        rates.append(("7-Day Week", format_rate(g["weekly_rate"])))
+    if g.get("deposit"):
+        rates.append(("Refundable Deposit", format_rate(g["deposit"])))
+    rates_html = (
+        '<div class="rates-strip">'
+        + "".join(f'<div class="rate-tile"><span class="rate-label">{e(k)}</span><span class="rate-val">{e(v)}</span></div>' for k, v in rates)
+        + "</div>"
+        if rates
+        else ""
+    )
+
+    specs = [
+        ("Mount", g.get("mount")),
+        ("Focal Length", g.get("focal_length")),
+        ("Max Aperture", g.get("max_aperture")),
+        ("Category", g.get("category")),
+        ("Filter Thread", g.get("filter_thread")),
+        ("Weight", g.get("weight")),
+    ]
+    spec_rows = [(k, str(v).strip()) for k, v in specs if str(v or "").strip()]
+    specs_html = (
+        '<section class="card section-card"><h2>Optical Specs</h2><dl class="specs-grid">'
+        + "".join(f'<div class="spec-row"><dt>{e(k)}</dt><dd>{e(v)}</dd></div>' for k, v in spec_rows)
+        + "</dl></section>"
+        if spec_rows
+        else ""
+    )
+
+    overview = [str(p).strip() for p in (g.get("overview") or []) if str(p).strip()]
+    overview_html = (
+        '<section class="card section-card"><h2>About This Lens</h2>'
+        + "".join(f"<p>{e(p)}</p>" for p in overview)
+        + "</section>"
+        if overview
+        else ""
+    )
+
+    included = [str(x).strip() for x in (g.get("included") or []) if str(x).strip()]
+    inc_html = (
+        '<section class="card section-card"><h2>Included in the Bag</h2><ul class="bullet-list">'
+        + "".join(f"<li>{e(x)}</li>" for x in included)
+        + "</ul></section>"
+        if included
+        else ""
+    )
+
+    best_for = [str(x).strip() for x in (g.get("best_for") or []) if str(x).strip()]
+    tags_html = (
+        '<section class="card section-card"><h2>Best For</h2><div class="tag-row">'
+        + "".join(f'<span class="tag-pill">{e(x)}</span>' for x in best_for)
+        + "</div></section>"
+        if best_for
+        else ""
+    )
+
+    gallery_html = ""
+    if photos:
+        thumbs = "".join(
+            f'<button type="button" class="gallery-item" data-lightbox-index="{i}" aria-label="View photo {i + 1}">'
+            f'<img src="{e(ph["thumb"])}" alt="{e(ph["caption"] or full_name)}" loading="lazy"></button>'
+            for i, ph in enumerate(photos)
+        )
+        gallery_html = f'<section class="card section-card"><h2>Photos ({len(photos)})</h2><div class="photo-grid">{thumbs}</div></section>'
+
+    body_html = f"""    <div class="container breadcrumb-row">
+      <a class="back-link" href="../../">&larr; All Sony E-Mount lenses</a>
+      <button type="button" class="btn-ghost" data-copy-link>Copy link</button>
+    </div>
+
+    <section class="container">
+      <div class="hero" style="margin-bottom: 18px;">
+        <div style="margin-bottom: 8px;">{status_badge(g.get("status") or "Available")}</div>
+        <h1>{e(full_name)}</h1>
+        {f'<p class="hero-sub">{e(g.get("subtitle"))}</p>' if g.get("subtitle") else ''}
+      </div>
+
+      {rates_html}
+
+      <div class="detail-layout">
+        <div class="detail-main">
+          {overview_html}
+          {specs_html}
+          {inc_html}
+          {tags_html}
+          {gallery_html}
+        </div>
+        <aside>
+          <div class="card aside-card">
+            <h2 style="margin:0;font-size:1.1rem;">Reserve This Lens</h2>
+            <p class="muted" style="margin:0;font-size:0.88rem;">Local pickup in Eau Claire &amp; Chippewa Falls, WI. Valid photo ID &amp; 1-page rental agreement required.</p>
+            {cta_primary}
+            {cta_secondary}
+            <button type="button" class="btn btn-secondary btn-block" data-copy-link>Copy link</button>
+          </div>
+        </aside>
+      </div>
+    </section>"""
+
+    gallery_json = json.dumps(
+        [{"src": p["full"], "caption": p["caption"], "alt": p["caption"] or full_name} for p in photos],
+        ensure_ascii=False,
+    ).replace("<", "\\u003c")
+    lightbox_html = f"""  <script type="application/json" id="gallery-data">{gallery_json}</script>
+  <div class="lightbox" id="lightbox" hidden aria-modal="true" role="dialog" aria-label="Photo viewer">
+    <button type="button" class="lb-close" id="lb-close" aria-label="Close">&times;</button>
+    <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="Previous photo">&#8249;</button>
+    <figure class="lb-stage">
+      <img id="lb-img" src="" alt="">
+      <figcaption class="lb-caption-bar"><span id="lb-counter"></span><span id="lb-caption"></span></figcaption>
+    </figure>
+    <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Next photo">&#8250;</button>
+  </div>"""
+
+    og_image = f"{site_url}/gear/{slug}/{photos[0]['full']}" if (site_url and photos) else ""
+    return render_shell(
+        title=f"{full_name} — The Photeau Guy",
+        description=f"Rent the {full_name} in Eau Claire & Chippewa Falls, WI.",
+        asset_prefix="../../",
+        home_href="../../",
+        site=site,
+        body_html=body_html,
+        active_nav="rentals",
+        og_url=f"{site_url}/gear/{slug}/" if site_url else "",
+        og_image=og_image,
+        extra_body_end=lightbox_html,
+    )
+
+
+def render_photography_page(site: dict) -> str:
+    info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
+    site_url = (site.get("site_url") or "").rstrip("/")
+    photo_mailto = f"mailto:{info_email}?subject={quote('Photography Booking Inquiry')}"
+
+    body_html = f"""    <section class="container page-section">
+      <div class="hero">
+        <span class="mount-pill">Chippewa Valley Photography &middot; Eau Claire &amp; Chippewa Falls</span>
+        <h1>Clean, detail-focused photography without the studio stiffness.</h1>
+        <p class="hero-sub">
+          On-location photography across Eau Claire, Chippewa Falls, and the surrounding Chippewa Valley — shot on full-frame Sony glass and delivered in high-resolution, ready-to-share galleries.
+        </p>
+      </div>
+
+      <section class="section-block">
+        <h2 class="section-title">What We Shoot</h2>
+        <div class="three-grid">
+          <div class="card service-card">
+            <h3>Portraits &amp; Milestones</h3>
+            <p>Couples, seniors, family sessions, and personal branding shoots using natural light and local Chippewa Valley locations.</p>
+          </div>
+          <div class="card service-card">
+            <h3>Automotive &amp; Rolling Shots</h3>
+            <p>Exterior, interior, detail, and golden-hour features for enthusiasts, builds, and private-party vehicle showcases.</p>
+          </div>
+          <div class="card service-card">
+            <h3>Events &amp; Local Business</h3>
+            <p>Crisp coverage for local shops, events, product shots, and social/web assets tailored for Chippewa Valley businesses.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="card dark-card">
+          <h2>Simple Booking &amp; Delivery</h2>
+          <p>
+            Local travel within ~20 miles of Chippewa Falls / Eau Claire is included (further locations quoted per shoot). Every session includes color-graded, high-resolution digital downloads with clear turnaround expectations upfront.
+          </p>
+        </div>
+      </section>
+
+      <section class="cta-box card section-card">
+        <div>
+          <h2>Have a shoot in mind?</h2>
+          <p class="muted">Send your preferred dates, location idea, and what you're looking to capture.</p>
+        </div>
+        <a class="btn btn-primary" href="{e(photo_mailto)}">Email {e(info_email)}</a>
+      </section>
+    </section>"""
+
+    return render_shell(
+        title="Photography — The Photeau Guy",
+        description="On-location portraits, automotive, event, and local business photography in Eau Claire and Chippewa Falls, WI.",
+        asset_prefix="../",
+        home_href="../",
+        site=site,
+        body_html=body_html,
+        active_nav="photography",
+        og_url=f"{site_url}/photography/" if site_url else "",
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build The Photeau Guy static site into docs/.")
+    parser.add_argument("--sync-photos", action="store_true")
+    parser.add_argument("--force-photos", action="store_true")
+    args = parser.parse_args()
+
+    if not SITE_JSON.is_file():
+        print(f"Error: missing {SITE_JSON}", file=sys.stderr)
+        return 1
+
+    site = json.loads(SITE_JSON.read_text(encoding="utf-8"))
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
+
+    custom_domain = (site.get("custom_domain") or "").strip()
+    cname_path = DOCS_DIR / "CNAME"
+    if custom_domain:
+        cname_path.write_text(custom_domain, encoding="utf-8")
+    elif cname_path.exists():
+        cname_path.unlink()
+
+    assets_out = DOCS_DIR / "assets"
+    if ASSETS_SRC_DIR.is_dir():
+        assets_out.mkdir(parents=True, exist_ok=True)
+        for f in ASSETS_SRC_DIR.iterdir():
+            if f.is_file() and not f.name.startswith("."):
+                shutil.copy2(f, assets_out / f.name)
+
+    entries: list[dict] = []
+    if GEAR_JSON.is_file():
+        for g in json.loads(GEAR_JSON.read_text(encoding="utf-8")):
+            if not isinstance(g, dict) or g.get("published") is False:
+                continue
+            slug = (g.get("slug") or slugify_stem(g.get("name") or "lens")).strip()
+            photos = process_photos(slug, g, sync_photos=args.sync_photos, force_photos=args.force_photos)
+            entries.append({"slug": slug, "gear": g, "photos": photos})
+
+    entries.sort(key=lambda x: (x["gear"].get("order", 999), (x["gear"].get("name") or x["slug"]).lower()))
+
+    gear_out_root = DOCS_DIR / "gear"
+    if entries:
+        gear_out_root.mkdir(parents=True, exist_ok=True)
+        active = {x["slug"] for x in entries}
+        for existing in list(gear_out_root.iterdir()):
+            if existing.is_dir() and existing.name not in active:
+                shutil.rmtree(existing)
+        for item in entries:
+            out_dir = gear_out_root / item["slug"]
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / "index.html").write_text(render_gear_page(site, item["slug"], item["gear"], item["photos"]), encoding="utf-8")
+    elif gear_out_root.exists():
+        shutil.rmtree(gear_out_root)
+
+    photo_out = DOCS_DIR / "photography"
+    photo_out.mkdir(parents=True, exist_ok=True)
+    (photo_out / "index.html").write_text(render_photography_page(site), encoding="utf-8")
+
+    (DOCS_DIR / "index.html").write_text(render_home(site, entries), encoding="utf-8")
+    print(f"[done] Built {len(entries)} published lens(es), /, and /photography/ into docs/")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
