@@ -443,8 +443,7 @@ def render_shell(
     <div class="container header-inner">
       <a class="brand" href="{e(home_href)}" aria-label="The Photeau Guy">{BRAND_MARK_SVG}{render_wordmark()}</a>
       <nav class="header-nav" aria-label="Primary">
-        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>
-        <a href="{e(asset_prefix)}photography/"{p_cls}>Photography</a>{ig_nav}
+        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>{ig_nav}
       </nav>
     </div>
   </header>
@@ -457,7 +456,7 @@ def render_shell(
     <div class="container">
       <div class="footer-brand">{render_wordmark()}</div>
       <p class="footer-note">{e(footer_note)} <a class="footer-link" href="{e(r_href)}">{e(rentals_email)}</a></p>
-      <p class="footer-sub">Need a photographer in Eau Claire or Chippewa Falls? <a class="footer-link" href="{e(asset_prefix)}photography/">See photography services</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a>{ig_footer}</p>
+      <p class="footer-sub">Follow recent work on Instagram: <a class="footer-link" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{e(ig_handle)}</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a></p>
     </div>
   </footer>
   {extra_body_end}
@@ -470,7 +469,14 @@ def render_shell(
 
 def render_home(site: dict, entries: list[dict]) -> str:
     rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    ig_url = safe_url(site.get("instagram_url") or "")
+    ig_handle = (site.get("instagram_handle") or "@the_photeau_guy").strip()
     rental_mailto = f"mailto:{rentals_email}?subject={quote('Sony E-Mount Lens Rental Inquiry')}"
+    ig_hero_btn = (
+        f'<a class="btn btn-secondary" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>Instagram ({e(ig_handle)})</span></a>'
+        if ig_url
+        else ""
+    )
     site_url = (site.get("site_url") or "").rstrip("/")
 
     if entries:
@@ -549,7 +555,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
         <p class="hero-sub">{e(site.get("home_subhead") or "")}</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="{e(rental_mailto)}">Check Lens Availability</a>
-          <a class="btn btn-secondary" href="./photography/">Book Photography</a>
+          {ig_hero_btn}
         </div>
       </div>
 
@@ -592,8 +598,8 @@ def render_home(site: dict, entries: list[dict]) -> str:
     </section>"""
 
     return render_shell(
-        title="The Photeau Guy — Sony E-Mount Lens Rentals & Photography",
-        description=site.get("subtitle") or "Sony E-Mount lens rentals and photography in Eau Claire and Chippewa Falls, WI.",
+        title="The Photeau Guy — Sony E-Mount Lens Rentals",
+        description=site.get("subtitle") or "Local Sony E-Mount lens rentals in Eau Claire and Chippewa Falls, WI.",
         asset_prefix="",
         home_href="./",
         site=site,
@@ -882,11 +888,11 @@ def main() -> int:
         shutil.rmtree(gear_out_root)
 
     photo_out = DOCS_DIR / "photography"
-    photo_out.mkdir(parents=True, exist_ok=True)
-    (photo_out / "index.html").write_text(render_photography_page(site), encoding="utf-8")
+    if photo_out.exists():
+        shutil.rmtree(photo_out)
 
     (DOCS_DIR / "index.html").write_text(render_home(site, entries), encoding="utf-8")
-    print(f"[done] Built {len(entries)} published lens(es), /, and /photography/ into docs/")
+    print(f"[done] Built {len(entries)} published lens(es) and / into docs/")
     return 0
 
 
