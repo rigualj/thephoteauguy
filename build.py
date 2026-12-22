@@ -392,7 +392,7 @@ def render_shell(
     footer_note = (site.get("footer_note") or "Local Chippewa Valley lens rentals & photography. Lens rental inquiries:").strip()
 
     r_cls = ' class="nav-link is-active"' if active_nav == "rentals" else ' class="nav-link"'
-    p_cls = ' class="nav-link is-active"' if active_nav == "photography" else ' class="nav-link"'
+    f_cls = ' class="nav-link is-active"' if active_nav == "framefit" else ' class="nav-link"'
     ig_nav = (
         f'\n        <a href="{e(ig_url)}" class="nav-link" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>{e(ig_handle)}</span></a>'
         if ig_url
@@ -443,7 +443,8 @@ def render_shell(
     <div class="container header-inner">
       <a class="brand" href="{e(home_href)}" aria-label="The Photeau Guy">{BRAND_MARK_SVG}{render_wordmark()}</a>
       <nav class="header-nav" aria-label="Primary">
-        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>{ig_nav}
+        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>
+        <a href="{e(asset_prefix)}framefit/"{f_cls}>FrameFit</a>{ig_nav}
       </nav>
     </div>
   </header>
@@ -596,6 +597,26 @@ def render_home(site: dict, entries: list[dict]) -> str:
           <p>
             All rentals are local pickup in Eau Claire / Chippewa Falls, WI (no shipping), offered in <strong>Weekend (Fri–Mon)</strong> and <strong>1-Week (7-day)</strong> windows. Rental payment and refundable security funds are held securely through a third-party service prior to pickup, alongside a valid government-issued photo ID check and a 1-page rental agreement. Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
           </p>
+        </div>
+      </section>
+
+      <section class="section-block" id="framefit">
+        <div class="card app-blurb">
+          <div class="app-blurb-media">
+            <img src="assets/framefit-preview.jpg" alt="FrameFit macOS app preview showing a 3-slide Blue Angels carousel split" loading="lazy">
+          </div>
+          <div class="app-blurb-body">
+            <span class="mount-pill" style="align-self:flex-start;margin-bottom:0;">Free macOS Tool &middot; Open Source</span>
+            <h2>FrameFit — Photographer-Grade Image Resizer for macOS</h2>
+            <p>
+              Built in-house for resizing Sony RAW/JPEG exports for Instagram, TikTok, and Reddit without quality loss. Features linear-light Lanczos5 resampling, EXIF gallery frames, 2/3-slide seamless carousel splits, composition grids, Apple Photos round-trip, and one-click AirDrop to iPhone.
+            </p>
+            <div class="app-blurb-actions">
+              <a class="btn btn-primary" href="https://github.com/rigualj/FrameFit/releases/download/v1.4.0/FrameFit-v1.4.0-macOS.dmg">Download v1.4.0 (.dmg)</a>
+              <a class="btn btn-secondary" href="./framefit/">Learn More</a>
+              <a class="btn btn-secondary" href="https://github.com/rigualj/FrameFit" target="_blank" rel="noopener noreferrer">GitHub Source</a>
+            </div>
+          </div>
         </div>
       </section>
     </section>"""
@@ -919,6 +940,121 @@ def render_photography_page(site: dict) -> str:
     )
 
 
+def render_framefit_page(site: dict) -> str:
+    site_url = (site.get("site_url") or "").rstrip("/")
+    dmg_url = "https://github.com/rigualj/FrameFit/releases/download/v1.4.0/FrameFit-v1.4.0-macOS.dmg"
+    releases_url = "https://github.com/rigualj/FrameFit/releases/latest"
+    repo_url = "https://github.com/rigualj/FrameFit"
+    issues_url = "https://github.com/rigualj/FrameFit/issues"
+
+    body_html = f"""    <section class="container page-section">
+      <div class="hero">
+        <span class="mount-pill">Free &amp; Open-Source &middot; macOS 14+ Universal (Apple Silicon &amp; Intel)</span>
+        <h1>FrameFit for macOS</h1>
+        <p class="hero-sub">
+          A native macOS app and CLI built for photographers who want crisp, color-accurate batch resizing, EXIF gallery frames, seamless carousel splits, composition grid overlays, and one-click AirDrop to iPhone &mdash; with zero subscriptions or cloud uploads.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{e(dmg_url)}">Download FrameFit v1.4.0 (.dmg)</a>
+          <a class="btn btn-secondary" href="{e(repo_url)}" target="_blank" rel="noopener noreferrer">View Source &amp; Contribute on GitHub</a>
+          <a class="btn btn-secondary" href="{e(releases_url)}" target="_blank" rel="noopener noreferrer">All Releases</a>
+        </div>
+      </div>
+
+      <section class="section-block" style="margin-top:24px;">
+        <div class="app-preview-frame">
+          <img src="../assets/framefit-preview.jpg" alt="FrameFit macOS app preview showing a 3-slide seamless carousel split with Blurred EXIF Frame">
+          <div class="app-preview-cap">FrameFit showing a 3-slide seamless carousel split with Blurred EXIF Frame &mdash; Chippewa Valley Air Show shot on the Sony E 70-350mm G OSS.</div>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="card dark-card">
+          <h2>Built for Photographers</h2>
+          <div class="perf-grid">
+            <div class="perf-tile">
+              <span class="perf-label">Resampling Engine</span>
+              <span class="perf-val">Lanczos5</span>
+              <span class="perf-note">32-bit linear-light ColorSync, zero halos</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">EXIF &amp; Borders</span>
+              <span class="perf-val">Gallery Mats</span>
+              <span class="perf-note">Blurred backdrop or solid archival frames</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Wide &amp; Pano</span>
+              <span class="perf-val">2 &amp; 3-Slide Split</span>
+              <span class="perf-note">Seamless carousels + drag-to-reframe</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Composition</span>
+              <span class="perf-val">Grid Overlays</span>
+              <span class="perf-note">3&times;3, Golden Ratio, 2&times;2, 4&times;4 &amp; viewfinder</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Workflow</span>
+              <span class="perf-val">Photos + AirDrop</span>
+              <span class="perf-note">Apple Photos round-trip &amp; iPhone AirDrop</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Presets + CLI</span>
+              <span class="perf-val">IG / TikTok / Reddit</span>
+              <span class="perf-note">Native macOS app + <code style="color:#e4e4e7;">framefit</code> CLI</span>
+            </div>
+          </div>
+          <p style="margin-top:16px;">
+            Runs 100% locally on Apple <code style="color:#e4e4e7;">Accelerate / vImage</code>, <code style="color:#e4e4e7;">CoreGraphics</code>, and <code style="color:#e4e4e7;">ImageIO</code> with zero external dependencies, stripping GPS/camera EXIF by default while preserving Copyright &amp; Artist tags.
+          </p>
+        </div>
+      </section>
+
+      <section class="section-block" id="install">
+        <h2 class="section-title">Quick Install (macOS 14+)</h2>
+        <div class="three-grid">
+          <div class="card step-card">
+            <span class="step-num">01</span>
+            <h3>Download &amp; mount</h3>
+            <p>Download <a class="inline-link" href="{e(dmg_url)}">FrameFit-v1.4.0-macOS.dmg</a> (2.9 MB Universal), double-click to open, and drag <strong>FrameFit.app</strong> into <strong>Applications</strong>.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">02</span>
+            <h3>First-launch Gatekeeper</h3>
+            <p>Because this open-source build isn't notarized with a paid Apple Developer ID, click <strong>Open Anyway</strong> in <em>System Settings &rarr; Privacy &amp; Security</em>, or run <span class="code-inline">xattr -cr /Applications/FrameFit.app</span> once in Terminal.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">03</span>
+            <h3>Optional CLI</h3>
+            <p>Copy the included <span class="code-inline">framefit</span> binary from the DMG into <span class="code-inline">/opt/homebrew/bin/framefit</span> (Apple Silicon) or <span class="code-inline">/usr/local/bin/framefit</span> (Intel) for batch Terminal workflows.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta-box card section-card">
+        <div>
+          <h2>Open Source &amp; Contributions Welcome</h2>
+          <p class="muted">Have a feature idea, preset request, or bug fix? Star the repo, open an issue, or submit a pull request on GitHub.</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="btn btn-primary" href="{e(repo_url)}" target="_blank" rel="noopener noreferrer">Contribute on GitHub</a>
+          <a class="btn btn-secondary" href="{e(issues_url)}" target="_blank" rel="noopener noreferrer">Report Issue / Feature Idea</a>
+        </div>
+      </section>
+    </section>"""
+
+    return render_shell(
+        title="FrameFit for macOS — The Photeau Guy",
+        description="Free open-source native macOS image resizer and border framing app for photographers (Instagram, TikTok, Reddit). Download DMG or contribute on GitHub.",
+        asset_prefix="../",
+        home_href="../",
+        site=site,
+        body_html=body_html,
+        active_nav="framefit",
+        og_url=f"{site_url}/framefit/" if site_url else "",
+        og_image=f"{site_url}/assets/framefit-preview.jpg" if site_url else "",
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build The Photeau Guy static site into docs/.")
     parser.add_argument("--sync-photos", action="store_true")
@@ -976,8 +1112,12 @@ def main() -> int:
     if photo_out.exists():
         shutil.rmtree(photo_out)
 
+    framefit_out = DOCS_DIR / "framefit"
+    framefit_out.mkdir(parents=True, exist_ok=True)
+    (framefit_out / "index.html").write_text(render_framefit_page(site), encoding="utf-8")
+
     (DOCS_DIR / "index.html").write_text(render_home(site, entries), encoding="utf-8")
-    print(f"[done] Built {len(entries)} published lens(es) and / into docs/")
+    print(f"[done] Built {len(entries)} published lens(es), /, and /framefit/ into docs/")
     return 0
 
 
