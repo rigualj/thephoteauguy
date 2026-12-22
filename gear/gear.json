@@ -1,34 +1,175 @@
 [
   {
-    "slug": "example-sony-lens",
-    "published": false,
+    "slug": "sony-fe-70-200mm-gm2",
+    "published": true,
     "status": "Available",
     "order": 1,
     "brand": "Sony",
-    "name": "FE 24-70mm f/2.8 GM II",
-    "subtitle": "Full-Frame Standard Zoom • Sony E-Mount",
+    "name": "FE 70-200mm f/2.8 GM OSS II",
+    "model_code": "SEL70200GM2",
+    "subtitle": "Full-Frame G Master II • Constant f/2.8 • Optical SteadyShot",
     "mount": "Sony E-Mount (Full Frame)",
-    "category": "Standard Zoom",
-    "focal_length": "24–70mm",
-    "max_aperture": "f/2.8",
-    "filter_thread": "82mm",
-    "weight": "695g",
-    "daily_rate": 45,
-    "weekend_rate": 75,
-    "weekly_rate": 160,
-    "deposit": 200,
-    "best_for": ["Portraits", "Weddings", "Events", "Automotive"],
+    "sensor_note": "Full-Frame (also works on APS-C as 105–300mm equiv.)",
+    "category": "Telephoto",
+    "focal_length": "70–200mm",
+    "max_aperture": "f/2.8 (constant)",
+    "stabilization": "Optical SteadyShot (3 modes)",
+    "filter_thread": "77mm",
+    "min_focus": "1.32–2.69 ft (0.4–0.82 m)",
+    "weight": "36.9 oz (1,045 g)",
+    "weekend_rate": 85,
+    "weekly_rate": 135,
+    "best_for": ["Weddings", "Sports & Action", "Portraits", "Automotive / Rolling Shots", "Low-Light Events"],
     "included": [
-      "Lens hood",
-      "Front & rear lens caps",
-      "Padded carrying case"
+      "Sony FE 70-200mm f/2.8 GM OSS II lens",
+      "ALC-SH167 lens hood with filter access window",
+      "Removable tripod collar / foot",
+      "Front & rear lens caps"
+    ],
+    "highlights": [
+      "Flagship G Master II optics with razor-sharp corner-to-corner resolution and creamy bokeh",
+      "Nearly 30% lighter than the Gen 1 version (1,045 g) for comfortable handheld shooting all day",
+      "Four XD Linear Motors for ultra-fast, silent autofocus tracking on fast subjects",
+      "Internal zoom design keeps length and balance constant on gimbals or monopods",
+      "Dedicated aperture ring with de-click switch, focus hold buttons, and 3-mode Optical SteadyShot"
     ],
     "overview": [
-      "Replace this example entry with your actual Sony E-Mount lens details and set published to true."
+      "Sony's flagship full-frame constant-f/2.8 telephoto zoom. Built for weddings, indoor sports, automotive features, and portraits where fast autofocus, low-light speed, and subject separation matter most.",
+      "The Mark II redesign trims substantial weight while upgrading to four XD Linear autofocus motors, closer focusing distance (down to 1.32 ft at 70mm), and a physical aperture ring."
     ],
     "booking_url": "",
-    "cover_photo": "",
-    "photo_order": [],
-    "photo_captions": {}
+    "cover_photo": "01-lens.jpg",
+    "photo_order": ["01-lens.jpg"],
+    "photo_captions": {
+      "01-lens.jpg": "Sony FE 70-200mm f/2.8 GM OSS II with ALC-SH167 hood and tripod collar"
+    }
+  },
+  {
+    "slug": "sony-70-350mm-g",
+    "published": true,
+    "status": "Available",
+    "order": 2,
+    "brand": "Sony",
+    "name": "E 70-350mm f/4.5-6.3 G OSS",
+    "model_code": "SEL70350G",
+    "subtitle": "APS-C Super-Telephoto G • 105–525mm Equiv. • Optical SteadyShot",
+    "mount": "Sony E-Mount (APS-C)",
+    "sensor_note": "APS-C native (105–525mm full-frame equiv.; usable in APS-C crop mode on Full-Frame bodies)",
+    "category": "Telephoto",
+    "focal_length": "70–350mm (105–525mm equiv.)",
+    "max_aperture": "f/4.5–6.3",
+    "stabilization": "Optical SteadyShot (OSS)",
+    "filter_thread": "67mm",
+    "min_focus": "3.61–4.93 ft (1.1–1.5 m)",
+    "weight": "22.1 oz (625 g)",
+    "weekend_rate": 45,
+    "weekly_rate": 75,
+    "best_for": ["Wildlife & Birds", "Outdoor Sports", "Track Days / Motorsports", "Travel Telephoto"],
+    "included": [
+      "Sony E 70-350mm f/4.5-6.3 G OSS lens",
+      "ALC-SH160 lens hood",
+      "Front & rear lens caps"
+    ],
+    "highlights": [
+      "Massive 5x super-telephoto reach (105–525mm full-frame equivalent) in a compact 625 g body",
+      "G-Series optical quality with XD Linear Motor for fast, responsive tracking on wildlife and outdoor sports",
+      "Built-in Optical SteadyShot (OSS) helps keep handheld 350mm shots sharp",
+      "Dust- and moisture-resistant design with customizable focus hold button and zoom lock switch"
+    ],
+    "overview": [
+      "A remarkably portable super-telephoto G zoom offering 105–525mm equivalent reach on Sony APS-C cameras (such as the a6400, a6600, a6700, or FX30) — and also usable in APS-C/Super 35 crop mode on Sony Full-Frame bodies.",
+      "Ideal for outdoor sports, track days, birds, and wildlife without hauling a massive full-frame super-telephoto."
+    ],
+    "booking_url": "",
+    "cover_photo": "01-lens.jpg",
+    "photo_order": ["01-lens.jpg"],
+    "photo_captions": {
+      "01-lens.jpg": "Sony E 70-350mm f/4.5-6.3 G OSS super-telephoto zoom with ALC-SH160 hood"
+    }
+  },
+  {
+    "slug": "sony-fe-85mm-f18",
+    "published": true,
+    "status": "Available",
+    "order": 3,
+    "brand": "Sony",
+    "name": "FE 85mm f/1.8",
+    "model_code": "SEL85F18",
+    "subtitle": "Full-Frame Portrait Prime • Fast f/1.8 • Lightweight & Sharp",
+    "mount": "Sony E-Mount (Full Frame)",
+    "sensor_note": "Full-Frame (also works on APS-C as a 127.5mm equiv. portrait prime)",
+    "category": "Prime / Portrait",
+    "focal_length": "85mm",
+    "max_aperture": "f/1.8",
+    "stabilization": "Body IBIS",
+    "filter_thread": "67mm",
+    "min_focus": "2.63 ft (0.8 m)",
+    "weight": "13.1 oz (371 g)",
+    "weekend_rate": 30,
+    "weekly_rate": 50,
+    "best_for": ["Portraits & Headshots", "Seniors & Couples", "Low-Light Events", "Detail Shots"],
+    "included": [
+      "Sony FE 85mm f/1.8 lens",
+      "Front & rear lens caps"
+    ],
+    "highlights": [
+      "Classic 85mm portrait focal length with flattering compression and smooth 9-blade circular bokeh",
+      "Sharp wide open at f/1.8 with fast, quiet double-linear autofocus motor (great for Eye AF)",
+      "Lightweight 371 g build — easy to carry all day alongside a zoom lens",
+      "Customizable focus hold button and physical AF/MF switch on the barrel"
+    ],
+    "overview": [
+      "One of Sony's most beloved full-frame prime lenses. The FE 85mm f/1.8 delivers crisp subject sharpness, natural portrait compression, and creamy background blur in a compact, featherweight package.",
+      "Pairs effortlessly with Sony Eye AF for senior portraits, couples, headshots, weddings, and low-light event candids."
+    ],
+    "booking_url": "",
+    "cover_photo": "01-lens.jpg",
+    "photo_order": ["01-lens.jpg"],
+    "photo_captions": {
+      "01-lens.jpg": "Sony FE 85mm f/1.8 full-frame portrait prime lens"
+    }
+  },
+  {
+    "slug": "sony-11mm-f18",
+    "published": true,
+    "status": "Available",
+    "order": 4,
+    "brand": "Sony",
+    "name": "E 11mm f/1.8",
+    "model_code": "SEL11F18",
+    "subtitle": "APS-C Ultra-Wide Prime • 16.5mm Equiv. • Fast f/1.8",
+    "mount": "Sony E-Mount (APS-C)",
+    "sensor_note": "APS-C native (16.5mm full-frame equiv.; usable in APS-C / Super 35 mode on Full-Frame bodies)",
+    "category": "Wide",
+    "focal_length": "11mm (16.5mm equiv.)",
+    "max_aperture": "f/1.8",
+    "stabilization": "Body IBIS / Active",
+    "filter_thread": "55mm",
+    "min_focus": "0.5 ft AF / 0.4 ft MF (0.15 m / 0.12 m)",
+    "weight": "6.4 oz (181 g)",
+    "weekend_rate": 30,
+    "weekly_rate": 50,
+    "best_for": ["Real Estate & Interiors", "Landscapes & Astro", "Car Interiors & Tight Spaces", "Vlogging & Gimbal Video"],
+    "included": [
+      "Sony E 11mm f/1.8 lens",
+      "ALC-SH170 lens hood",
+      "Front & rear lens caps"
+    ],
+    "highlights": [
+      "Dramatic 11mm ultra-wide field of view (16.5mm full-frame equivalent) with a bright f/1.8 aperture",
+      "Featherweight 181 g (6.4 oz) — balances effortlessly on compact gimbals and handheld vlogging rigs",
+      "Dual linear motors deliver fast, quiet, low-breathing autofocus for both stills and video",
+      "Close 0.4 ft manual / 0.5 ft AF focusing for bold wide-angle perspective and tight automotive interiors"
+    ],
+    "overview": [
+      "An ultra-compact, razor-sharp ultra-wide prime built for Sony APS-C cameras (and Full-Frame bodies in Super 35 / APS-C crop mode). Its bright f/1.8 aperture makes it a standout for astrophotography, tight interiors, landscapes, and handheld video.",
+      "Weighing just 6.4 oz with minimal focus breathing and a standard 55mm front filter thread, it's easy to pair with ND or circular polarizer filters."
+    ],
+    "booking_url": "",
+    "cover_photo": "01-lens.jpg",
+    "photo_order": ["01-lens.jpg"],
+    "photo_captions": {
+      "01-lens.jpg": "Sony E 11mm f/1.8 ultra-wide prime with ALC-SH170 hood"
+    }
   }
 ]

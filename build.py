@@ -494,15 +494,18 @@ def render_home(site: dict, entries: list[dict]) -> str:
                 cat_counts[cat] = 0
             cat_counts[cat] += 1
 
-            daily = format_rate(g.get("daily_rate"))
             weekend = format_rate(g.get("weekend_rate"))
-            rate_disp = f"{daily}/day" if daily else "Inquire"
-            sub_bits = [b for b in [g.get("focal_length"), g.get("max_aperture"), g.get("mount")] if b]
-            meta_bits = [f"Weekend {weekend}" if weekend else "", cat]
+            weekly = format_rate(g.get("weekly_rate"))
+            rate_disp = f"{weekend} / wknd" if weekend else (f"{weekly} / wk" if weekly else "Inquire")
+            sub_line = (g.get("subtitle") or " • ".join(b for b in [g.get("focal_length"), g.get("max_aperture"), g.get("mount")] if b)).strip()
+            meta_bits = [f"1 Week: {weekly}" if weekly else "", g.get("mount") or ""]
             meta_line = " • ".join(b for b in meta_bits if b)
 
             if photos:
-                media_html = f'<img src="gear/{e(slug)}/{e(photos[0]["full"])}" alt="{e(full_name)}" loading="eager">'
+                media_html = (
+                    f'<img src="gear/{e(slug)}/{e(photos[0]["full"])}" alt="{e(full_name)}" loading="eager">'
+                    f'<span class="cat-pill-overlay">{e(cat)}</span>'
+                )
             else:
                 media_html = '<div class="card-placeholder"><span>Lens photo coming soon</span></div>'
 
@@ -517,7 +520,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
             <h2 class="card-title">{e(full_name)}</h2>
             <span class="card-price">{e(rate_disp)}</span>
           </div>
-          <p class="card-sub">{e(" • ".join(sub_bits))}</p>
+          <p class="card-sub">{e(sub_line)}</p>
           <p class="card-meta">{e(meta_line)}</p>
         </div>
       </a>"""
@@ -577,12 +580,12 @@ def render_home(site: dict, entries: list[dict]) -> str:
           <div class="card step-card">
             <span class="step-num">03</span>
             <h3>Quick handoff</h3>
-            <p>Inspect the glass together, show a valid photo ID, sign a simple 1-page rental agreement, and pay the rental fee + refundable deposit.</p>
+            <p>Inspect the glass together, show a valid photo ID, sign a simple 1-page rental agreement, and complete the third-party payment &amp; security hold.</p>
           </div>
           <div class="card step-card">
             <span class="step-num">04</span>
             <h3>Shoot &amp; return</h3>
-            <p>Capture your project with pro Sony E-Mount glass and drop it back off at the agreed return time. Deposit refunded on inspection.</p>
+            <p>Capture your project with Sony E-Mount glass and return it at the agreed time. Your security hold is released upon return inspection.</p>
           </div>
         </div>
       </section>
@@ -591,7 +594,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
         <div class="card dark-card">
           <h2>Straightforward Local Rental Policies</h2>
           <p>
-            All rentals are local pickup in the Chippewa Valley (no shipping). Renters must present a valid government-issued photo ID, sign a 1-page rental agreement, and cover a refundable security deposit (or verified third-party rental insurance). Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
+            All rentals are local pickup in Eau Claire / Chippewa Falls, WI (no shipping), offered in <strong>Weekend (Fri–Mon)</strong> and <strong>1-Week (7-day)</strong> windows. Rental payment and refundable security funds are held securely through a third-party service prior to pickup, alongside a valid government-issued photo ID check and a 1-page rental agreement. Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
           </p>
         </div>
       </section>
@@ -611,15 +614,26 @@ def render_home(site: dict, entries: list[dict]) -> str:
 
 def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
     rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    location = (site.get("location") or "Eau Claire & Chippewa Falls, WI").strip()
     site_url = (site.get("site_url") or "").rstrip("/")
     full_name = f"{(g.get('brand') or '').strip()} {(g.get('name') or slug).strip()}".strip()
     booking_url = safe_url(g.get("booking_url") or "")
     mailto = f"mailto:{rentals_email}?subject={quote(f'Lens Rental Inquiry: {full_name}')}"
 
+    weekend = format_rate(g.get("weekend_rate"))
+    weekly = format_rate(g.get("weekly_rate"))
+    price_val = f"{weekend} / wknd" if weekend else (f"{weekly} / wk" if weekly else "Inquire")
+    price_note = f"1 Week (7 days): {weekly}" if (weekend and weekly) else "Weekend & 1-week local rentals"
+
     cta_primary = (
         f'<a class="btn btn-primary btn-block" href="{e(booking_url)}" target="_blank" rel="noopener noreferrer">Reserve Online</a>'
         if booking_url
         else f'<a class="btn btn-primary btn-block" href="{e(mailto)}">Request Availability</a>'
+    )
+    cta_header = (
+        f'<a class="btn btn-primary" href="{e(booking_url)}" target="_blank" rel="noopener noreferrer">Reserve Online</a>'
+        if booking_url
+        else f'<a class="btn btn-primary" href="{e(mailto)}">Request Availability</a>'
     )
     cta_secondary = (
         f'<a class="btn btn-secondary btn-block" href="{e(mailto)}">Email {e(rentals_email)}</a>'
@@ -627,55 +641,101 @@ def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
         else ""
     )
 
-    rates: list[tuple[str, str]] = []
-    if g.get("daily_rate"):
-        rates.append(("Daily Rate", format_rate(g["daily_rate"])))
-    if g.get("weekend_rate"):
-        rates.append(("Weekend (Fri–Mon)", format_rate(g["weekend_rate"])))
-    if g.get("weekly_rate"):
-        rates.append(("7-Day Week", format_rate(g["weekly_rate"])))
-    if g.get("deposit"):
-        rates.append(("Refundable Deposit", format_rate(g["deposit"])))
-    rates_html = (
-        '<div class="rates-strip">'
-        + "".join(f'<div class="rate-tile"><span class="rate-label">{e(k)}</span><span class="rate-val">{e(v)}</span></div>' for k, v in rates)
-        + "</div>"
-        if rates
-        else ""
-    )
+    if photos:
+        hero = photos[0]
+        hero_html = f"""    <section class="gallery-hero-wrap container">
+      <div class="gallery-hero">
+        <button type="button" class="hero-main" data-lightbox-index="0" aria-label="View full lens photo">
+          <img src="{e(hero["full"])}" alt="{e(hero["caption"] or full_name)}">
+          <span class="view-all-pill">View full photo{'s (' + str(len(photos)) + ')' if len(photos) > 1 else ''}</span>
+        </button>
+      </div>
+    </section>"""
+    else:
+        hero_html = ""
 
-    specs = [
-        ("Mount", g.get("mount")),
+    key_facts = [
+        ("Mount / Format", g.get("mount")),
         ("Focal Length", g.get("focal_length")),
         ("Max Aperture", g.get("max_aperture")),
+        ("Stabilization", g.get("stabilization")),
         ("Category", g.get("category")),
-        ("Filter Thread", g.get("filter_thread")),
-        ("Weight", g.get("weight")),
     ]
-    spec_rows = [(k, str(v).strip()) for k, v in specs if str(v or "").strip()]
-    specs_html = (
-        '<section class="card section-card"><h2>Optical Specs</h2><dl class="specs-grid">'
-        + "".join(f'<div class="spec-row"><dt>{e(k)}</dt><dd>{e(v)}</dd></div>' for k, v in spec_rows)
-        + "</dl></section>"
-        if spec_rows
-        else ""
+    fact_items = "".join(
+        f'<div class="fact"><span class="fact-label">{e(k)}</span><span class="fact-val">{e(v)}</span></div>'
+        for k, v in key_facts
+        if str(v or "").strip()
     )
+    facts_html = f'<div class="facts-strip">{fact_items}</div>' if fact_items else ""
+
+    perf_tiles: list[tuple[str, str, str]] = []
+    if weekend:
+        perf_tiles.append(("Weekend Rate", weekend, "Friday – Monday"))
+    if weekly:
+        perf_tiles.append(("1-Week Rate", weekly, "7 consecutive days"))
+    if g.get("weight"):
+        perf_tiles.append(("Weight", str(g["weight"]).split("(")[0].strip(), str(g["weight"])))
+    if g.get("filter_thread"):
+        perf_tiles.append(("Filter Thread", str(g["filter_thread"]), "Front screw-in"))
+    if g.get("min_focus"):
+        perf_tiles.append(("Min Focus", str(g["min_focus"]).split("(")[0].strip(), "Minimum distance"))
+    if g.get("model_code"):
+        perf_tiles.append(("Sony Model", str(g["model_code"]), "Official model code"))
+
+    tiles_html = "".join(
+        f'<div class="perf-tile"><span class="perf-label">{e(lbl)}</span><span class="perf-val">{e(val)}</span><span class="perf-note">{e(note)}</span></div>'
+        for lbl, val, note in perf_tiles
+    )
+    perf_card_html = f"""      <section class="card dark-card">
+        <h2>Rates &amp; Key Specs</h2>
+        <div class="perf-grid">{tiles_html}</div>
+        <p style="margin-top:16px;">Local pickup in {e(location)}. Rental payment and refundable security hold are handled through a third-party service prior to pickup.</p>
+      </section>"""
 
     overview = [str(p).strip() for p in (g.get("overview") or []) if str(p).strip()]
     overview_html = (
-        '<section class="card section-card"><h2>About This Lens</h2>'
+        '<section class="card section-card"><h2>Overview</h2>'
         + "".join(f"<p>{e(p)}</p>" for p in overview)
         + "</section>"
         if overview
         else ""
     )
 
+    highlights = [str(x).strip() for x in (g.get("highlights") or []) if str(x).strip()]
     included = [str(x).strip() for x in (g.get("included") or []) if str(x).strip()]
-    inc_html = (
-        '<section class="card section-card"><h2>Included in the Bag</h2><ul class="bullet-list">'
-        + "".join(f"<li>{e(x)}</li>" for x in included)
-        + "</ul></section>"
-        if included
+    cols: list[str] = []
+    if highlights:
+        cols.append(
+            '<div class="card section-card"><h2>Why Rent This Lens</h2><ul class="bullet-list">'
+            + "".join(f"<li>{e(x)}</li>" for x in highlights)
+            + "</ul></div>"
+        )
+    if included:
+        cols.append(
+            '<div class="card section-card"><h2>Included in the Bag</h2><ul class="bullet-list">'
+            + "".join(f"<li>{e(x)}</li>" for x in included)
+            + "</ul></div>"
+        )
+    lists_html = f'<div class="two-col">{"".join(cols)}</div>' if cols else ""
+
+    specs = [
+        ("Brand", g.get("brand")),
+        ("Model Code", g.get("model_code")),
+        ("Sensor Compatibility", g.get("sensor_note") or g.get("mount")),
+        ("Category", g.get("category")),
+        ("Focal Length", g.get("focal_length")),
+        ("Max Aperture", g.get("max_aperture")),
+        ("Stabilization", g.get("stabilization")),
+        ("Filter Thread", g.get("filter_thread")),
+        ("Min Focus Distance", g.get("min_focus")),
+        ("Weight", g.get("weight")),
+    ]
+    spec_rows = [(k, str(v).strip()) for k, v in specs if str(v or "").strip()]
+    specs_html = (
+        '<section class="card section-card"><h2>Full Optical Specs</h2><dl class="specs-grid">'
+        + "".join(f'<div class="spec-row"><dt>{e(k)}</dt><dd>{e(v)}</dd></div>' for k, v in spec_rows)
+        + "</dl></section>"
+        if spec_rows
         else ""
     )
 
@@ -689,47 +749,72 @@ def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
     )
 
     gallery_html = ""
-    if photos:
+    if len(photos) > 1:
         thumbs = "".join(
             f'<button type="button" class="gallery-item" data-lightbox-index="{i}" aria-label="View photo {i + 1}">'
             f'<img src="{e(ph["thumb"])}" alt="{e(ph["caption"] or full_name)}" loading="lazy"></button>'
             for i, ph in enumerate(photos)
         )
-        gallery_html = f'<section class="card section-card"><h2>Photos ({len(photos)})</h2><div class="photo-grid">{thumbs}</div></section>'
+        gallery_html = f'<section class="card section-card"><h2>All Photos ({len(photos)})</h2><div class="photo-grid">{thumbs}</div></section>'
 
     body_html = f"""    <div class="container breadcrumb-row">
       <a class="back-link" href="../../">&larr; All Sony E-Mount lenses</a>
       <button type="button" class="btn-ghost" data-copy-link>Copy link</button>
     </div>
 
-    <section class="container">
-      <div class="hero" style="margin-bottom: 18px;">
-        <div style="margin-bottom: 8px;">{status_badge(g.get("status") or "Available")}</div>
+    <section class="container title-bar">
+      <div>
+        <div class="title-badges">
+          {status_badge(g.get("status") or "Available")}
+          <span class="loc-pill">{e(location)}</span>
+        </div>
         <h1>{e(full_name)}</h1>
-        {f'<p class="hero-sub">{e(g.get("subtitle"))}</p>' if g.get("subtitle") else ''}
+        {f'<p class="title-sub">{e(g.get("subtitle"))}</p>' if g.get("subtitle") else ''}
       </div>
+      <div class="title-right">
+        <div class="price-box">
+          <div class="price-val">{e(price_val)}</div>
+          <div class="price-note">{e(price_note)}</div>
+        </div>
+        {cta_header}
+      </div>
+    </section>
 
-      {rates_html}
+{hero_html}
 
+    <div class="container">
+      {facts_html}
       <div class="detail-layout">
         <div class="detail-main">
           {overview_html}
+          {perf_card_html}
+          {lists_html}
           {specs_html}
-          {inc_html}
           {tags_html}
           {gallery_html}
         </div>
         <aside>
           <div class="card aside-card">
-            <h2 style="margin:0;font-size:1.1rem;">Reserve This Lens</h2>
-            <p class="muted" style="margin:0;font-size:0.88rem;">Local pickup in Eau Claire &amp; Chippewa Falls, WI. Valid photo ID &amp; 1-page rental agreement required.</p>
+            <div class="price-val">{e(price_val)}</div>
+            <div class="price-note">{e(price_note)}</div>
+            <p style="margin:6px 0 0;font-weight:600;font-size:0.95rem;">{e(full_name)}</p>
+            <p class="muted" style="margin:0 0 6px;font-size:0.84rem;">{e(location)}</p>
             {cta_primary}
             {cta_secondary}
-            <button type="button" class="btn btn-secondary btn-block" data-copy-link>Copy link</button>
+            <button type="button" class="btn btn-secondary btn-block" data-copy-link>Copy lens link</button>
+            <p class="muted" style="margin:4px 0 0;font-size:0.81rem;line-height:1.45;">Email {e(rentals_email)} with your desired Weekend (Fri–Mon) or 1-Week dates. Valid photo ID, 1-page rental agreement, and third-party payment/hold required before pickup.</p>
           </div>
         </aside>
       </div>
-    </section>"""
+    </div>
+
+    <div class="mobile-bar">
+      <div class="mobile-bar-price">
+        <strong>{e(price_val)}</strong>
+        <span>{e(price_note)}</span>
+      </div>
+      {cta_header}
+    </div>"""
 
     gallery_json = json.dumps(
         [{"src": p["full"], "caption": p["caption"], "alt": p["caption"] or full_name} for p in photos],
