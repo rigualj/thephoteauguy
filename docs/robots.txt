@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://thephoteauguy.com/sitemap.xml
