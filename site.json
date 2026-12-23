@@ -1,15 +1,16 @@
 {
   "title": "The Photeau Guy",
-  "subtitle": "Local Sony E-Mount lens rentals in Eau Claire and Chippewa Falls, WI.",
+  "subtitle": "Local Chippewa Valley photographer sharing sports, automotive, and nature work — plus local Sony E-Mount lens rentals and FrameFit for macOS.",
   "site_url": "https://thephoteauguy.com",
   "custom_domain": "thephoteauguy.com",
   "location": "Eau Claire & Chippewa Falls, WI",
-  "home_headline": "Sony E-Mount lens rentals in the Chippewa Valley.",
-  "home_subhead": "Local, well-kept Sony E-Mount glass available for daily and weekend pickup in Eau Claire and Chippewa Falls — skip shipping delays and test pro lenses on your own shoots.",
+  "home_headline": "Just a dad with a camera, capturing the Chippewa Valley.",
+  "home_subhead": "Software engineer by day, photographer whenever I'm away from the terminal. Photographing local sports, enthusiast cars, and Wisconsin nature around the Eau Claire area — with a small collection of Sony E-Mount glass available for local rental on the side.",
   "rentals_email": "rentals@thephoteauguy.com",
   "info_email": "info@thephoteauguy.com",
   "instagram_url": "https://www.instagram.com/the_photeau_guy/",
   "instagram_handle": "@the_photeau_guy",
-  "footer_note": "Local Chippewa Valley Sony E-Mount lens rentals. Rental inquiries:",
+  "personal_site_url": "https://rigual.us/",
+  "footer_note": "Local Chippewa Valley photography & Sony E-Mount lens rentals. Bookings & general inquiries:",
   "cloudflare_analytics_token": ""
 }

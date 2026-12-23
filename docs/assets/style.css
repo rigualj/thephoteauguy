@@ -126,20 +126,36 @@ main {
 .header-nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.header-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .header-nav .nav-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.88rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.86rem;
   font-weight: 600;
   color: #a1a1aa;
-  padding: 6px 13px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid transparent;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+@media (max-width: 520px) {
+  .header-nav .nav-link {
+    font-size: 0.82rem;
+    padding: 5px 10px;
+  }
 }
 
 .btn-icon {
@@ -841,6 +857,42 @@ main {
   .two-col {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+.side-card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.side-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.015em;
+}
+
+.side-card p {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--muted);
+  line-height: 1.58;
+  flex: 1;
+}
+
+.side-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.kicker-sm {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
 }
 
 .perf-grid {

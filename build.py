@@ -394,13 +394,15 @@ def render_shell(
     rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
     info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
     ig_url = safe_url(site.get("instagram_url") or "")
-    ig_handle = (site.get("instagram_handle") or "Instagram").strip()
-    footer_note = (site.get("footer_note") or "Local Chippewa Valley lens rentals & photography. Lens rental inquiries:").strip()
+    ig_handle = (site.get("instagram_handle") or "@the_photeau_guy").strip()
+    personal_url = safe_url(site.get("personal_site_url") or "https://rigual.us/")
+    footer_note = (site.get("footer_note") or "Local Chippewa Valley photography & Sony E-Mount lens rentals. Bookings & general inquiries:").strip()
 
+    h_cls = ' class="nav-link is-active"' if active_nav == "home" else ' class="nav-link"'
     r_cls = ' class="nav-link is-active"' if active_nav == "rentals" else ' class="nav-link"'
     f_cls = ' class="nav-link is-active"' if active_nav == "framefit" else ' class="nav-link"'
     ig_nav = (
-        f'\n        <a href="{e(ig_url)}" class="nav-link" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>{e(ig_handle)}</span></a>'
+        f'\n        <a href="{e(ig_url)}" class="nav-link" target="_blank" rel="noopener noreferrer" aria-label="Instagram {e(ig_handle)}">{IG_ICON_SVG}<span>Instagram</span></a>'
         if ig_url
         else ""
     )
@@ -452,7 +454,8 @@ def render_shell(
     <div class="container header-inner">
       <a class="brand" href="{e(home_href)}" aria-label="The Photeau Guy">{BRAND_MARK_SVG}{render_wordmark()}</a>
       <nav class="header-nav" aria-label="Primary">
-        <a href="{e(home_href)}"{r_cls}>Lens Rentals</a>
+        <a href="{e(home_href)}"{h_cls}>Home</a>
+        <a href="{e(asset_prefix)}rentals/"{r_cls}>Rentals</a>
         <a href="{e(asset_prefix)}framefit/"{f_cls}>FrameFit</a>{ig_nav}
       </nav>
     </div>
@@ -465,8 +468,8 @@ def render_shell(
   <footer class="site-footer">
     <div class="container">
       <div class="footer-brand">{render_wordmark()}</div>
-      <p class="footer-note">{e(footer_note)} <a class="footer-link" href="{e(r_href)}">{e(rentals_email)}</a></p>
-      <p class="footer-sub">Follow recent work on Instagram: <a class="footer-link" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{e(ig_handle)}</a> &middot; General inquiries: <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a></p>
+      <p class="footer-note">{e(footer_note)} <a class="footer-link" href="{e(i_href)}">{e(info_email)}</a> &middot; Lens rentals: <a class="footer-link" href="{e(r_href)}">{e(rentals_email)}</a></p>
+      <p class="footer-sub">Instagram: <a class="footer-link" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{e(ig_handle)}</a>{f' &middot; Day job &amp; engineering: <a class="footer-link" href="{e(personal_url)}" target="_blank" rel="noopener noreferrer">rigual.us</a>' if personal_url else ''}</p>
     </div>
   </footer>
   {extra_body_end}
@@ -478,15 +481,133 @@ def render_shell(
 
 
 def render_home(site: dict, entries: list[dict]) -> str:
-    rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    info_email = (site.get("info_email") or "info@thephoteauguy.com").strip()
     ig_url = safe_url(site.get("instagram_url") or "")
     ig_handle = (site.get("instagram_handle") or "@the_photeau_guy").strip()
-    rental_mailto = f"mailto:{rentals_email}?subject={quote('Sony E-Mount Lens Rental Inquiry')}"
-    ig_hero_btn = (
-        f'<a class="btn btn-secondary" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>Instagram ({e(ig_handle)})</span></a>'
+    personal_url = safe_url(site.get("personal_site_url") or "https://rigual.us/")
+    site_url = (site.get("site_url") or "").rstrip("/")
+    info_mailto = f"mailto:{info_email}?subject={quote('The Photeau Guy — Shoot / Inquiry')}"
+
+    ig_primary_btn = (
+        f'<a class="btn btn-primary" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{IG_ICON_SVG}<span>Follow {e(ig_handle)}</span></a>'
         if ig_url
         else ""
     )
+
+    body_html = f"""    <section class="container page-section">
+      <div class="hero">
+        <span class="mount-pill">Eau Claire &amp; Chippewa Falls, WI &middot; Local Photography</span>
+        <h1>{e(site.get("home_headline") or "Just a dad with a camera, capturing the Chippewa Valley.")}</h1>
+        <p class="hero-sub">
+          Software engineer by day (<a class="inline-link" href="{e(personal_url)}" target="_blank" rel="noopener noreferrer">rigual.us</a>), photographer whenever I'm away from the terminal. Just a dad who enjoys photography around the Eau Claire and Chippewa Falls area &mdash; shooting local sports, enthusiast cars, and Wisconsin nature, and sharing the work with the Chippewa Valley.
+        </p>
+        <div class="hero-actions">
+          {ig_primary_btn}
+          <a class="btn btn-secondary" href="./rentals/">Sony Lens Rentals</a>
+          <a class="btn btn-secondary" href="{e(info_mailto)}">Get in Touch</a>
+        </div>
+      </div>
+
+      <section class="section-block" id="what-i-shoot">
+        <h2 class="section-title">Around the Chippewa Valley</h2>
+        <div class="three-grid">
+          <div class="card service-card">
+            <span class="kicker-sm">Sports &amp; Action</span>
+            <h3>Local Sports</h3>
+            <p>Youth and high school action, volleyball, football, and local air shows around Eau Claire and Chippewa Falls &mdash; freezing fast moments on Sony telephoto glass.</p>
+          </div>
+          <div class="card service-card">
+            <span class="kicker-sm">Automotive</span>
+            <h3>Cars &amp; Builds</h3>
+            <p>Golden-hour features, rolling shots, and detail sets for Midwest enthusiast cars &mdash; including photography for private-party showcases on <a class="inline-link" href="https://motoreau.com/" target="_blank" rel="noopener noreferrer">Motoreau</a>.</p>
+          </div>
+          <div class="card service-card">
+            <span class="kicker-sm">Outdoors</span>
+            <h3>Nature &amp; Travel</h3>
+            <p>Wisconsin seasons, early mornings, wildlife, and family travel landscapes &mdash; always looking for good light wherever the camera tags along.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="bookings">
+        <div class="card dark-card">
+          <h2>Shoots &amp; Bookings &mdash; Handled 1:1</h2>
+          <p>
+            Because I'm a software engineer by day (<a class="inline-link" href="{e(personal_url)}" target="_blank" rel="noopener noreferrer">rigual.us</a>) and shoot photography around family life, I don't keep a rigid booking calendar. Everything is handled directly 1:1 &mdash; if you have a local game, car shoot, or Chippewa Valley idea in mind, send a message on Instagram (<a class="inline-link" href="{e(ig_url)}" target="_blank" rel="noopener noreferrer">{e(ig_handle)}</a>) or email <a class="inline-link" href="{e(info_mailto)}">{e(info_email)}</a>.
+          </p>
+        </div>
+      </section>
+
+      <section class="section-block" id="on-the-side">
+        <h2 class="section-title">On the Side</h2>
+        <div class="two-col">
+          <div class="card side-card">
+            <span class="kicker-sm">Local Gear &middot; {len(entries)} Lenses Available</span>
+            <h3>Sony E-Mount Lens Rentals</h3>
+            <p>
+              Shooting in Eau Claire or Chippewa Falls and want to test flagship Sony glass without waiting on shipping? Four of my personal Sony E-Mount lenses &mdash; including the <strong>FE 70-200mm f/2.8 GM OSS II</strong> and <strong>E 70-350mm G OSS</strong> &mdash; are available for local Weekend and 1-Week pickup.
+            </p>
+            <div class="side-card-actions">
+              <a class="btn btn-primary" href="./rentals/">Browse Lens Rentals &rarr;</a>
+            </div>
+          </div>
+
+          <div class="card side-card">
+            <span class="kicker-sm">Free macOS App &middot; Open Source</span>
+            <h3>FrameFit for macOS</h3>
+            <p>
+              A native macOS app &amp; CLI I built for photographers who want crisp Lanczos5 batch resizing, EXIF gallery mats, 2/3-slide seamless carousel splits, composition grids, and one-click AirDrop to iPhone.
+            </p>
+            <div class="side-card-actions">
+              <a class="btn btn-secondary" href="./framefit/">Explore FrameFit</a>
+              <a class="btn btn-secondary" href="https://github.com/rigualj/FrameFit" target="_blank" rel="noopener noreferrer">GitHub Source</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block" id="framefit-preview">
+        <div class="app-preview-frame">
+          <img src="assets/framefit-preview.jpg" alt="Chippewa Valley Air Show Blue Angels 3-slide carousel shot on Sony E 70-350mm G OSS in FrameFit" loading="lazy">
+          <div class="app-preview-cap">Recent highlight: Chippewa Valley Air Show Blue Angels shot on Sony a6700 + E 70-350mm G OSS, framed in <a class="inline-link" href="./framefit/" style="color:#38bdf8;">FrameFit</a>.</div>
+        </div>
+      </section>
+    </section>"""
+
+    person_ld = {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Jon Rigual",
+        "alternateName": "The Photeau Guy",
+        "url": f"{site_url}/" if site_url else "https://thephoteauguy.com/",
+        "description": site.get("subtitle") or "Local Chippewa Valley photographer shooting sports, automotive, and nature around Eau Claire, WI.",
+        "email": info_email,
+        "homeLocation": {
+            "@type": "Place",
+            "name": "Eau Claire & Chippewa Falls, WI",
+        },
+        "sameAs": [u for u in [ig_url, personal_url, "https://github.com/rigualj"] if u],
+    }
+    extra_head = f'  <script type="application/ld+json">\n{safe_json_script(person_ld)}\n  </script>'
+
+    return render_shell(
+        title="The Photeau Guy — Eau Claire & Chippewa Valley Photographer",
+        description="Just a dad photographing local sports, enthusiast cars, and Wisconsin nature around Eau Claire & Chippewa Falls — plus Sony E-Mount lens rentals and FrameFit for macOS.",
+        asset_prefix="",
+        home_href="./",
+        site=site,
+        body_html=body_html,
+        active_nav="home",
+        og_url=f"{site_url}/" if site_url else "",
+        og_image=f"{site_url}/assets/framefit-preview.jpg" if site_url else "",
+        extra_head=extra_head,
+    )
+
+
+def render_rentals_page(site: dict, entries: list[dict]) -> str:
+    rentals_email = (site.get("rentals_email") or "rentals@thephoteauguy.com").strip()
+    ig_url = safe_url(site.get("instagram_url") or "")
+    rental_mailto = f"mailto:{rentals_email}?subject={quote('Sony E-Mount Lens Rental Inquiry')}"
     site_url = (site.get("site_url") or "").rstrip("/")
 
     if entries:
@@ -513,14 +634,14 @@ def render_home(site: dict, entries: list[dict]) -> str:
 
             if photos:
                 media_html = (
-                    f'<img src="gear/{e(slug)}/{e(photos[0]["full"])}" alt="{e(full_name)}" loading="eager">'
+                    f'<img src="../gear/{e(slug)}/{e(photos[0]["full"])}" alt="{e(full_name)}" loading="eager">'
                     f'<span class="cat-pill-overlay">{e(cat)}</span>'
                 )
             else:
                 media_html = '<div class="card-placeholder"><span>Lens photo coming soon</span></div>'
 
             cards.append(
-                f"""      <a class="gear-card" href="./gear/{e(slug)}/" data-gear-cat="{e(cat)}">
+                f"""      <a class="gear-card" href="../gear/{e(slug)}/" data-gear-cat="{e(cat)}">
         <div class="card-media">
           {media_html}
           {status_badge(g.get("status") or "Available")}
@@ -555,7 +676,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
         <div class="card launch-box">
           <div>
             <h2>Sony E-Mount Lens Inventory Coming Online</h2>
-            <p>Full-frame and APS-C Sony E-Mount lenses are being cataloged with daily and weekend rates right now. Looking for a specific focal length for an upcoming Chippewa Valley shoot? Send your dates and what you need.</p>
+            <p>Full-frame and APS-C Sony E-Mount lenses are being cataloged with weekend and weekly rates. Send your dates and what focal length you need.</p>
           </div>
           <a class="btn btn-primary" href="{e(rental_mailto)}">Inquire About Lenses</a>
         </div>
@@ -564,11 +685,11 @@ def render_home(site: dict, entries: list[dict]) -> str:
     body_html = f"""    <section class="container page-section">
       <div class="hero">
         <span class="mount-pill">Sony E-Mount &middot; Eau Claire &amp; Chippewa Falls, WI</span>
-        <h1>{e(site.get("home_headline") or "Sony E-Mount lens rentals in the Chippewa Valley.")}</h1>
-        <p class="hero-sub">{e(site.get("home_subhead") or "")}</p>
+        <h1>Local Sony E-Mount Lens Rentals</h1>
+        <p class="hero-sub">Well-kept personal Sony E-Mount glass available for local Weekend (Fri&ndash;Mon) and 1-Week pickup in Eau Claire and Chippewa Falls &mdash; skip shipping delays and try pro lenses on your own shoots.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="{e(rental_mailto)}">Check Lens Availability</a>
-          {ig_hero_btn}
+          <a class="btn btn-secondary" href="../">Back to Portfolio</a>
         </div>
       </div>
 
@@ -604,28 +725,8 @@ def render_home(site: dict, entries: list[dict]) -> str:
         <div class="card dark-card">
           <h2>Straightforward Local Rental Policies</h2>
           <p>
-            All rentals are local pickup in Eau Claire / Chippewa Falls, WI (no shipping), offered in <strong>Weekend (Fri–Mon)</strong> and <strong>1-Week (7-day)</strong> windows. Rental payment and refundable security funds are held securely through a third-party service prior to pickup, alongside a valid government-issued photo ID check and a 1-page rental agreement. Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
+            All rentals are local pickup in Eau Claire / Chippewa Falls, WI (no shipping), offered in <strong>Weekend (Fri&ndash;Mon)</strong> and <strong>1-Week (7-day)</strong> windows. Rental payment and refundable security funds are held securely through a third-party service prior to pickup, alongside a valid government-issued photo ID check and a 1-page rental agreement. Lenses are inspected together at pickup and return so there are never any surprises. Questions? Email <a class="inline-link" href="{e(rental_mailto)}">{e(rentals_email)}</a>.
           </p>
-        </div>
-      </section>
-
-      <section class="section-block" id="framefit">
-        <div class="card app-blurb">
-          <div class="app-blurb-media">
-            <img src="assets/framefit-preview.jpg" alt="FrameFit macOS app preview showing a 3-slide Blue Angels carousel split" loading="lazy">
-          </div>
-          <div class="app-blurb-body">
-            <span class="mount-pill" style="align-self:flex-start;margin-bottom:0;">Free macOS Tool &middot; Open Source</span>
-            <h2>FrameFit — Photographer-Grade Image Resizer for macOS</h2>
-            <p>
-              Built in-house for resizing Sony RAW/JPEG exports for Instagram, TikTok, and Reddit without quality loss. Features linear-light Lanczos5 resampling, EXIF gallery frames, 2/3-slide seamless carousel splits, composition grids, Apple Photos round-trip, and one-click AirDrop to iPhone.
-            </p>
-            <div class="app-blurb-actions">
-              <a class="btn btn-primary" href="https://github.com/rigualj/FrameFit/releases/download/v1.4.0/FrameFit-v1.4.0-macOS.dmg">Download v1.4.0 (.dmg)</a>
-              <a class="btn btn-secondary" href="./framefit/">Learn More</a>
-              <a class="btn btn-secondary" href="https://github.com/rigualj/FrameFit" target="_blank" rel="noopener noreferrer">GitHub Source</a>
-            </div>
-          </div>
         </div>
       </section>
     </section>"""
@@ -633,9 +734,9 @@ def render_home(site: dict, entries: list[dict]) -> str:
     biz_ld = {
         "@context": "https://schema.org",
         "@type": "LocalBusiness",
-        "name": "The Photeau Guy",
-        "url": f"{site_url}/" if site_url else "https://thephoteauguy.com/",
-        "description": site.get("subtitle") or "Local Sony E-Mount camera lens rentals in Eau Claire and Chippewa Falls, WI.",
+        "name": "The Photeau Guy — Sony E-Mount Lens Rentals",
+        "url": f"{site_url}/rentals/" if site_url else "https://thephoteauguy.com/rentals/",
+        "description": "Local Sony E-Mount camera lens rentals in Eau Claire and Chippewa Falls, WI.",
         "email": rentals_email,
         "areaServed": ["Eau Claire, WI", "Chippewa Falls, WI", "Chippewa Valley"],
         "address": {
@@ -646,19 +747,19 @@ def render_home(site: dict, entries: list[dict]) -> str:
         },
         "sameAs": [ig_url] if ig_url else [],
     }
-    home_og_img = f"{site_url}/gear/{entries[0]['slug']}/{entries[0]['photos'][0]['full']}" if (site_url and entries and entries[0]["photos"]) else ""
+    rental_og_img = f"{site_url}/gear/{entries[0]['slug']}/{entries[0]['photos'][0]['full']}" if (site_url and entries and entries[0]["photos"]) else ""
     extra_head = f'  <script type="application/ld+json">\n{safe_json_script(biz_ld)}\n  </script>'
 
     return render_shell(
-        title="The Photeau Guy — Sony E-Mount Lens Rentals in Eau Claire & Chippewa Falls, WI",
-        description=site.get("subtitle") or "Local Sony E-Mount lens rentals in Eau Claire and Chippewa Falls, WI.",
-        asset_prefix="",
-        home_href="./",
+        title="Sony E-Mount Lens Rentals — Eau Claire & Chippewa Falls, WI | The Photeau Guy",
+        description="Rent Sony E-Mount lenses locally in Eau Claire & Chippewa Falls, WI (FE 70-200mm GM II, E 70-350mm G, FE 85mm f/1.8, E 11mm f/1.8). Weekend and 1-week pickup.",
+        asset_prefix="../",
+        home_href="../",
         site=site,
         body_html=body_html,
         active_nav="rentals",
-        og_url=f"{site_url}/" if site_url else "",
-        og_image=home_og_img,
+        og_url=f"{site_url}/rentals/" if site_url else "",
+        og_image=rental_og_img,
         extra_head=extra_head,
     )
 
@@ -809,7 +910,7 @@ def render_gear_page(site: dict, slug: str, g: dict, photos: list[dict]) -> str:
         gallery_html = f'<section class="card section-card"><h2>All Photos ({len(photos)})</h2><div class="photo-grid">{thumbs}</div></section>'
 
     body_html = f"""    <div class="container breadcrumb-row">
-      <a class="back-link" href="../../">&larr; All Sony E-Mount lenses</a>
+      <a class="back-link" href="../../rentals/">&larr; All Sony E-Mount lenses</a>
       <button type="button" class="btn-ghost" data-copy-link>Copy link</button>
     </div>
 
@@ -1185,6 +1286,10 @@ def main() -> int:
     if photo_out.exists():
         shutil.rmtree(photo_out)
 
+    rentals_out = DOCS_DIR / "rentals"
+    rentals_out.mkdir(parents=True, exist_ok=True)
+    (rentals_out / "index.html").write_text(render_rentals_page(site, entries), encoding="utf-8")
+
     framefit_out = DOCS_DIR / "framefit"
     framefit_out.mkdir(parents=True, exist_ok=True)
     (framefit_out / "index.html").write_text(render_framefit_page(site), encoding="utf-8")
@@ -1200,10 +1305,11 @@ def main() -> int:
     )
     sitemap_urls: list[tuple[str, str, str]] = [
         (f"{site_url}/", "1.0", "weekly"),
+        (f"{site_url}/rentals/", "0.9", "weekly"),
         (f"{site_url}/framefit/", "0.8", "monthly"),
     ]
     for item in entries:
-        sitemap_urls.append((f"{site_url}/gear/{item['slug']}/", "0.9", "weekly"))
+        sitemap_urls.append((f"{site_url}/gear/{item['slug']}/", "0.85", "weekly"))
     url_entries = "\n".join(
         f"  <url>\n    <loc>{e(loc)}</loc>\n    <lastmod>{today}</lastmod>\n    <changefreq>{freq}</changefreq>\n    <priority>{prio}</priority>\n  </url>"
         for loc, prio, freq in sitemap_urls
@@ -1215,7 +1321,7 @@ def main() -> int:
         "</urlset>\n",
         encoding="utf-8",
     )
-    print(f"[done] Built {len(entries)} published lens(es), /, /framefit/, robots.txt, and sitemap.xml into docs/")
+    print(f"[done] Built /, /rentals/ ({len(entries)} lenses), /framefit/, robots.txt, and sitemap.xml into docs/")
     return 0
 
 
