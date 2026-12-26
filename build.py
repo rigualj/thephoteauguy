@@ -401,6 +401,7 @@ def render_shell(
     h_cls = ' class="nav-link is-active"' if active_nav == "home" else ' class="nav-link"'
     r_cls = ' class="nav-link is-active"' if active_nav == "rentals" else ' class="nav-link"'
     f_cls = ' class="nav-link is-active"' if active_nav == "framefit" else ' class="nav-link"'
+    t_cls = ' class="nav-link is-active"' if active_nav == "tagteam" else ' class="nav-link"'
     ig_nav = (
         f'\n        <a href="{e(ig_url)}" class="nav-link" target="_blank" rel="noopener noreferrer" aria-label="Instagram {e(ig_handle)}">{IG_ICON_SVG}<span>Instagram</span></a>'
         if ig_url
@@ -456,7 +457,8 @@ def render_shell(
       <nav class="header-nav" aria-label="Primary">
         <a href="{e(home_href)}"{h_cls}>Home</a>
         <a href="{e(asset_prefix)}rentals/"{r_cls}>Rentals</a>
-        <a href="{e(asset_prefix)}framefit/"{f_cls}>FrameFit</a>{ig_nav}
+        <a href="{e(asset_prefix)}framefit/"{f_cls}>FrameFit</a>
+        <a href="{e(asset_prefix)}tagteam/"{t_cls}>TagTeam</a>{ig_nav}
       </nav>
     </div>
   </header>
@@ -540,7 +542,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
 
       <section class="section-block" id="on-the-side">
         <h2 class="section-title">On the Side</h2>
-        <div class="two-col">
+        <div class="three-grid">
           <div class="card side-card">
             <span class="kicker-sm">Local Gear &middot; {len(entries)} Lenses Available</span>
             <h3>Sony E-Mount Lens Rentals</h3>
@@ -561,6 +563,18 @@ def render_home(site: dict, entries: list[dict]) -> str:
             <div class="side-card-actions">
               <a class="btn btn-secondary" href="./framefit/">Explore FrameFit</a>
               <a class="btn btn-secondary" href="https://github.com/rigualj/FrameFit" target="_blank" rel="noopener noreferrer">GitHub Source</a>
+            </div>
+          </div>
+
+          <div class="card side-card">
+            <span class="kicker-sm">Free macOS App &middot; Open Source</span>
+            <h3>TagTeam for macOS</h3>
+            <p>
+              A 100% local, zero-generative-AI macOS app &amp; CLI for sports photographers &mdash; scan jersey numbers, filter by team &amp; libero colors, sync across bursts, sort into per-player folders via safe APFS clones, and embed lossless IPTC/EXIF tags.
+            </p>
+            <div class="side-card-actions">
+              <a class="btn btn-secondary" href="./tagteam/">Explore TagTeam</a>
+              <a class="btn btn-secondary" href="https://github.com/rigualj/TagTeam" target="_blank" rel="noopener noreferrer">GitHub Source</a>
             </div>
           </div>
         </div>
@@ -592,7 +606,7 @@ def render_home(site: dict, entries: list[dict]) -> str:
 
     return render_shell(
         title="The Photeau Guy — Eau Claire & Chippewa Valley Photographer",
-        description="Just a dad photographing local sports, enthusiast cars, and Wisconsin nature around Eau Claire & Chippewa Falls — plus Sony E-Mount lens rentals and FrameFit for macOS.",
+        description="Just a dad photographing local sports, enthusiast cars, and Wisconsin nature around Eau Claire & Chippewa Falls — plus Sony E-Mount lens rentals, FrameFit, and TagTeam for macOS.",
         asset_prefix="",
         home_href="./",
         site=site,
@@ -1229,6 +1243,140 @@ def render_framefit_page(site: dict) -> str:
     )
 
 
+def render_tagteam_page(site: dict) -> str:
+    site_url = (site.get("site_url") or "").rstrip("/")
+    dmg_url = "https://github.com/rigualj/TagTeam/releases/download/v1.0.0/TagTeam-v1.0.0-macOS.dmg"
+    releases_url = "https://github.com/rigualj/TagTeam/releases/latest"
+    repo_url = "https://github.com/rigualj/TagTeam"
+    issues_url = "https://github.com/rigualj/TagTeam/issues"
+
+    body_html = f"""    <section class="container page-section">
+      <div class="hero">
+        <span class="mount-pill">Free &amp; Open-Source &middot; macOS 14+ Universal (Apple Silicon &amp; Intel)</span>
+        <h1>TagTeam for macOS</h1>
+        <p class="hero-sub">
+          A 100% local, zero-generative-AI macOS app and CLI built for sports photographers &mdash; scan player jersey numbers, filter out opposing teams by jersey &amp; libero colors, sync detections across rapid burst captures, sort into per-player folders with safe APFS clones, and embed lossless IPTC/EXIF keywords.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="{e(dmg_url)}">Download TagTeam v1.0.0 (.dmg)</a>
+          <a class="btn btn-secondary" href="{e(repo_url)}" target="_blank" rel="noopener noreferrer">View Source &amp; Contribute on GitHub</a>
+          <a class="btn btn-secondary" href="{e(releases_url)}" target="_blank" rel="noopener noreferrer">All Releases</a>
+        </div>
+      </div>
+
+      <section class="section-block" style="margin-top:24px;">
+        <div class="app-preview-frame">
+          <img src="../assets/tagteam-preview.jpg" alt="TagTeam macOS app preview detecting jersey number 9 during a volleyball match with team jersey color filtering and burst sync">
+          <div class="app-preview-cap">TagTeam analyzing a volleyball set locally &mdash; detecting #9 with multi-color team/libero filtering, live burst sync, and instant APFS clone sorting in 0.15s.</div>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="card dark-card">
+          <h2>Built for Sports Photographers</h2>
+          <div class="perf-grid">
+            <div class="perf-tile">
+              <span class="perf-label">Local Vision Engine</span>
+              <span class="perf-val">~0.35s / Photo</span>
+              <span class="perf-note">Apple Vision body-pose &amp; OCR, zero cloud or GenAI</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Multi-Day Tournaments</span>
+              <span class="perf-val">Up to 6 Jerseys</span>
+              <span class="perf-note">CIE L*a*b* team &amp; libero color filter, zero re-scan</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Burst Captures</span>
+              <span class="perf-val">Live Burst Sync</span>
+              <span class="perf-note">Bridges overlapping players across rapid burst frames</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Safe Folder Sort</span>
+              <span class="perf-val">APFS Clones</span>
+              <span class="perf-note">Originals untouched; zero extra disk space on multi-player shots</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Lossless Metadata</span>
+              <span class="perf-val">IPTC / EXIF</span>
+              <span class="perf-note">Writes <code style="color:#e4e4e7;">jersey_XX</code> &amp; <code style="color:#e4e4e7;">#XX</code> tags without JPEG re-encode</span>
+            </div>
+            <div class="perf-tile">
+              <span class="perf-label">Review + Automation</span>
+              <span class="perf-val">Darkroom + CLI</span>
+              <span class="perf-note">Keyboard culling, 1-second edits &amp; <code style="color:#e4e4e7;">tagteam</code> CLI</span>
+            </div>
+          </div>
+          <p style="margin-top:16px;">
+            Runs 100% locally on Apple <code style="color:#e4e4e7;">Vision</code>, <code style="color:#e4e4e7;">Accelerate</code>, <code style="color:#e4e4e7;">CoreGraphics</code>, <code style="color:#e4e4e7;">CoreText</code>, and <code style="color:#e4e4e7;">ImageIO</code> with zero external dependencies, zero cloud uploads, and optional <code style="color:#e4e4e7;">.xmp</code> sidecars for Lightroom, Photo Mechanic, and Apple Photos.
+          </p>
+        </div>
+      </section>
+
+      <section class="section-block" id="install">
+        <h2 class="section-title">Quick Install (macOS 14+)</h2>
+        <div class="three-grid">
+          <div class="card step-card">
+            <span class="step-num">01</span>
+            <h3>Download &amp; mount</h3>
+            <p>Download <a class="inline-link" href="{e(dmg_url)}">TagTeam-v1.0.0-macOS.dmg</a> (3.0 MB Universal), double-click to open, and drag <strong>TagTeam.app</strong> into <strong>Applications</strong>.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">02</span>
+            <h3>First-launch Gatekeeper</h3>
+            <p>Because this open-source build isn't notarized with a paid Apple Developer ID, click <strong>Open Anyway</strong> in <em>System Settings &rarr; Privacy &amp; Security</em>, or run <span class="code-inline">xattr -cr /Applications/TagTeam.app</span> once in Terminal.</p>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">03</span>
+            <h3>Optional CLI</h3>
+            <p>Copy the included <span class="code-inline">tagteam</span> binary from the DMG into <span class="code-inline">/opt/homebrew/bin/tagteam</span> (Apple Silicon) or <span class="code-inline">/usr/local/bin/tagteam</span> (Intel) for scripted Terminal sorting.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="cta-box card section-card">
+        <div>
+          <h2>Open Source &amp; Contributions Welcome</h2>
+          <p class="muted">Shooting volleyball, basketball, football, or soccer and have a feature idea or edge case? Star the repo, open an issue, or submit a pull request on GitHub.</p>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="btn btn-primary" href="{e(repo_url)}" target="_blank" rel="noopener noreferrer">Contribute on GitHub</a>
+          <a class="btn btn-secondary" href="{e(issues_url)}" target="_blank" rel="noopener noreferrer">Report Issue / Feature Idea</a>
+        </div>
+      </section>
+    </section>"""
+
+    app_ld = {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "TagTeam",
+        "operatingSystem": "macOS 14+",
+        "applicationCategory": "PhotographyApplication",
+        "softwareVersion": "1.0.0",
+        "url": f"{site_url}/tagteam/" if site_url else "https://thephoteauguy.com/tagteam/",
+        "downloadUrl": dmg_url,
+        "codeRepository": repo_url,
+        "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+        },
+    }
+    app_head = f'  <script type="application/ld+json">\n{safe_json_script(app_ld)}\n  </script>'
+
+    return render_shell(
+        title="TagTeam for macOS — Local Sports Jersey Number Sorter & IPTC Tagger | The Photeau Guy",
+        description="Free, 100% local open-source macOS app & CLI for sports photographers: scan jersey numbers, filter by team colors, sync bursts, sort into per-player folders, and write lossless IPTC/EXIF tags.",
+        asset_prefix="../",
+        home_href="../",
+        site=site,
+        body_html=body_html,
+        active_nav="tagteam",
+        og_url=f"{site_url}/tagteam/" if site_url else "",
+        og_image=f"{site_url}/assets/tagteam-preview.jpg" if site_url else "",
+        extra_head=app_head,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build The Photeau Guy static site into docs/.")
     parser.add_argument("--sync-photos", action="store_true")
@@ -1294,6 +1442,10 @@ def main() -> int:
     framefit_out.mkdir(parents=True, exist_ok=True)
     (framefit_out / "index.html").write_text(render_framefit_page(site), encoding="utf-8")
 
+    tagteam_out = DOCS_DIR / "tagteam"
+    tagteam_out.mkdir(parents=True, exist_ok=True)
+    (tagteam_out / "index.html").write_text(render_tagteam_page(site), encoding="utf-8")
+
     (DOCS_DIR / "index.html").write_text(render_home(site, entries), encoding="utf-8")
 
     # SEO: robots.txt & sitemap.xml
@@ -1307,6 +1459,7 @@ def main() -> int:
         (f"{site_url}/", "1.0", "weekly"),
         (f"{site_url}/rentals/", "0.9", "weekly"),
         (f"{site_url}/framefit/", "0.8", "monthly"),
+        (f"{site_url}/tagteam/", "0.8", "monthly"),
     ]
     for item in entries:
         sitemap_urls.append((f"{site_url}/gear/{item['slug']}/", "0.85", "weekly"))
@@ -1321,7 +1474,7 @@ def main() -> int:
         "</urlset>\n",
         encoding="utf-8",
     )
-    print(f"[done] Built /, /rentals/ ({len(entries)} lenses), /framefit/, robots.txt, and sitemap.xml into docs/")
+    print(f"[done] Built /, /rentals/ ({len(entries)} lenses), /framefit/, /tagteam/, robots.txt, and sitemap.xml into docs/")
     return 0
 
 
