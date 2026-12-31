@@ -427,6 +427,22 @@ def render_shell(
     extra_head_block = f"\n{extra_head}" if extra_head else ""
 
     cf_token = (site.get("cloudflare_analytics_token") or "").strip()
+    csp_script = "'self' https://static.cloudflareinsights.com" if cf_token else "'self'"
+    csp_connect = "'self' https://cloudflareinsights.com" if cf_token else "'self'"
+    csp_val = (
+        f"default-src 'self'; "
+        f"script-src {csp_script}; "
+        f"style-src 'self' 'unsafe-inline'; "
+        f"img-src 'self' data:; "
+        f"connect-src {csp_connect}; "
+        f"base-uri 'self'; "
+        f"form-action 'self'; "
+        f"object-src 'none'"
+    )
+    security_meta = (
+        '\n  <meta name="referrer" content="strict-origin-when-cross-origin">'
+        f'\n  <meta http-equiv="Content-Security-Policy" content="{e(csp_val)}">'
+    )
     cf_html = (
         f'<!-- Cloudflare Web Analytics --><script type="module" '
         f'src="https://static.cloudflareinsights.com/beacon.min.js" '
@@ -444,7 +460,7 @@ def render_shell(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{e(title)}</title>
-  <meta name="description" content="{e(description)}">{canonical_tag}
+  <meta name="description" content="{e(description)}">{canonical_tag}{security_meta}
   {"".join(og_tags)}
   <meta name="theme-color" content="#101216">
   <link rel="icon" type="image/svg+xml" href="{e(asset_prefix)}assets/favicon.svg">
